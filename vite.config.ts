@@ -20,6 +20,7 @@ export default defineConfig({
     },
   },
   build: {
+    emptyOutDir: true,
     target: ["es2022", "chrome105", "safari15"],
     minify: "esbuild",
     sourcemap: false,
