@@ -33,6 +33,7 @@ import {
   saveHtmlDialog,
   saveMarkdownDialog,
   savePastedImage,
+  setWindowTheme,
   setWindowTitle,
   showNotice,
   type FileTreeNode,
@@ -163,6 +164,7 @@ function showToast(text: string, isError = false): void {
 function applyTheme(): void {
   const resolved = settingsStore.getResolvedTheme();
   document.documentElement.setAttribute("data-theme", resolved);
+  void setWindowTheme(resolved);
   codeEditor?.setTheme(resolved);
 
   if (lastRenderedTheme !== null && lastRenderedTheme !== resolved) {

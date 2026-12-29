@@ -170,6 +170,15 @@ export async function setWindowTitle(title: string): Promise<void> {
   }
 }
 
+export async function setWindowTheme(theme: "light" | "dark"): Promise<void> {
+  if (!isTauriRuntime()) return;
+  try {
+    await getCurrentWindow().setTheme(theme);
+  } catch {
+    // ignore
+  }
+}
+
 export async function listenOpenFiles(handler: (paths: string[]) => void): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
   return listen<string[]>("leafmd://open-files", (event) => {
