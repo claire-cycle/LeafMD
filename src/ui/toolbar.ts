@@ -117,11 +117,18 @@ export function renderToolbar(
 
     exportBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      dropdown.classList.toggle("hidden");
+      const willOpen = dropdown.classList.contains("hidden");
+      dropdown.classList.toggle("hidden", !willOpen);
+      if (willOpen) {
+        const closeOnOutside = (ev: MouseEvent) => {
+          if (!exportWrap.contains(ev.target as Node)) {
+            dropdown.classList.add("hidden");
+            window.removeEventListener("click", closeOnOutside);
+          }
+        };
+        window.addEventListener("click", closeOnOutside);
+      }
     });
-
-    const closeDropdown = () => dropdown.classList.add("hidden");
-    window.addEventListener("click", closeDropdown, { once: true });
 
     exportWrap.appendChild(exportBtn);
     exportWrap.appendChild(dropdown);

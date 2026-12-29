@@ -441,10 +441,10 @@ function renderAll(): void {
     });
   }
 
+  renderSidebarUI();
+
   if (showPreview) {
     void renderActivePreview(false);
-  } else {
-    renderSidebarUI();
   }
 }
 
