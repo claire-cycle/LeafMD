@@ -1,6 +1,7 @@
 [package]
 name = "leafmd"
 version = "0.1.0"
+license = "MIT"
 description = "Ultra-lightweight cross-platform Markdown reader and editor"
 authors = ["LeafMD"]
 edition = "2021"
