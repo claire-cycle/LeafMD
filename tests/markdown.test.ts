@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { isRelativeResourceUrl, renderMarkdown } from "../src/core/markdown";
+import {
+  isLocalFilesystemImageUrl,
+  isRelativeResourceUrl,
+  isWindowsAbsolutePath,
+  renderMarkdown,
+} from "../src/core/markdown";
+import { resolveLocalImagePath } from "../src/bridge/tauriBridge";
 
 describe("renderMarkdown", () => {
-  it("renders GFM tables, task lists, and extracts deduplicated TOC", () => {
+  it("renders GFM tables, task lists, and extracts deduplicated TOC with line numbers", () => {
     const md = [
       "# 项目概述",
       "",
@@ -19,9 +25,9 @@ describe("renderMarkdown", () => {
 
     const res = renderMarkdown(md);
     expect(res.toc).toEqual([
-      { id: "项目概述", text: "项目概述", level: 1 },
-      { id: "功能列表", text: "功能列表", level: 2 },
-      { id: "功能列表-2", text: "功能列表", level: 2 },
+      { id: "项目概述", text: "项目概述", level: 1, line: 1 },
+      { id: "功能列表", text: "功能列表", level: 2, line: 3 },
+      { id: "功能列表-2", text: "功能列表", level: 2, line: 11 },
     ]);
     expect(res.html).toContain('id="功能列表-2"');
     expect(res.html).toContain('type="checkbox"');
@@ -61,18 +67,32 @@ describe("renderMarkdown", () => {
     expect(res.html).toContain("leaf-copy-btn");
   });
 
-  it("rewrites only relative image URLs and preserves data-original-src", () => {
-    const md = "![local](./assets/pic.png) ![remote](https://example.com/a.png)";
+  it("rewrites relative and Windows absolute image URLs while preserving remote URLs", () => {
+    const md =
+      "![local](./assets/pic.png) ![win](C:\\img\\a.png) ![remote](https://example.com/a.png)";
     const res = renderMarkdown(md, {
-      resolveImageSrc: (src) => `asset://local/${src}`,
+      resolveImageSrc: (src) => `asset://local/${decodeURIComponent(src).replace(/\\/g, "/")}`,
     });
 
     expect(res.html).toContain('src="asset://local/./assets/pic.png"');
     expect(res.html).toContain('data-original-src="./assets/pic.png"');
+    expect(res.html).toContain('src="asset://local/C:/img/a.png"');
     expect(res.html).toContain('src="https://example.com/a.png"');
     expect(isRelativeResourceUrl("./a.png")).toBe(true);
-    expect(isRelativeResourceUrl("https://a.com/x.png")).toBe(false);
-    expect(isRelativeResourceUrl("data:image/png;base64,abc")).toBe(false);
+    expect(isWindowsAbsolutePath("C:\\img\\a.png")).toBe(true);
+    expect(isLocalFilesystemImageUrl("C:/img/a.png")).toBe(true);
+    expect(isLocalFilesystemImageUrl("https://a.com/x.png")).toBe(false);
+    expect(isLocalFilesystemImageUrl("data:image/png;base64,abc")).toBe(false);
+  });
+
+  it("decodes URI-encoded spaces/Chinese and strips query/hash in resolveLocalImagePath", () => {
+    expect(resolveLocalImagePath("C:\\Docs\\notes", "./assets/%E6%B5%8B%E8%AF%95%201.png?v=2#top")).toBe(
+      "C:/Docs/notes/assets/测试 1.png"
+    );
+    expect(resolveLocalImagePath("C:\\Docs\\notes", "../shared/pic.svg")).toBe(
+      "C:/Docs/shared/pic.svg"
+    );
+    expect(resolveLocalImagePath(null, "D:\\Images\\a%20b.png")).toBe("D:/Images/a b.png");
   });
 
   it("sanitizes malicious scripts and inline event handlers", () => {

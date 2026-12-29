@@ -10,13 +10,13 @@ import { TabStore, type DocumentTab, type ViewMode } from "./state/tabStore";
 import { SettingsStore } from "./state/settingsStore";
 import { renderTabBar } from "./ui/tabBar";
 import { renderToolbar } from "./ui/toolbar";
-import { renderSidebar } from "./ui/sidebar";
+import { renderSidebar, updateActiveTocHighlight } from "./ui/sidebar";
 import { renderWelcomeView } from "./ui/welcome";
 import { ImageLightbox } from "./ui/lightbox";
+import { showUnsavedConfirmModal } from "./ui/confirmModal";
 import { attachScrollSync } from "./editor/scrollSync";
 import type { LeafCodeEditor } from "./editor/codeEditor";
 import {
-  confirmUnsavedDialog,
   exportHtmlFile,
   getStartupFiles,
   isTauriRuntime,
@@ -28,6 +28,8 @@ import {
   openFolderDialog,
   openMarkdownDialog,
   readDocument,
+  readLocalImageDataUri,
+  resolveLocalImagePath,
   resolveLocalImageSrc,
   saveDocument,
   saveHtmlDialog,
@@ -51,9 +53,10 @@ const SAMPLE_MARKDOWN = `# 欢迎使用 LeafMD（轻叶 Markdown）
 | --- | --- |
 | \`Ctrl + E\` | 在「阅读」与「编辑」模式间切换 |
 | \`Ctrl + \\\` | 开启 / 关闭「分屏实时预览」 |
-| \`Ctrl + S\` | 保存当前文档 |
+| \`Ctrl + S\` | 保存当前文档（\`Ctrl+Shift+S\` 另存为） |
 | \`Ctrl + O\` | 打开本地 Markdown 文件 |
 | \`Alt + B\` | 展开 / 收起左侧目录大纲与文件夹 |
+| \`Ctrl + Tab\` | 在已打开的标签页之间切换 |
 | \`Ctrl + V\` | 编辑时直接粘贴截图并自动保存到 \`./assets/\` |
 
 ## 任务清单
@@ -104,6 +107,7 @@ appRoot.innerHTML = `
   </header>
   <div class="workspace">
     <aside id="sidebar" class="sidebar collapsed"></aside>
+    <div id="sidebar-resizer" class="sidebar-resizer hidden" title="拖动调整侧边栏宽度"></div>
     <main class="main-stage">
       <div id="welcome-slot" class="welcome-slot"></div>
       <section id="editor-pane" class="editor-pane hidden"></section>
@@ -123,11 +127,15 @@ appRoot.innerHTML = `
     </div>
   </footer>
   <div id="toast-container" class="toast-container"></div>
+  <div id="drop-overlay" class="drop-overlay hidden">
+    <div class="drop-overlay-pill">松开鼠标以在 LeafMD 中打开 Markdown 文件</div>
+  </div>
 `;
 
 const tabbarSlot = document.getElementById("tabbar-slot")!;
 const toolbarSlot = document.getElementById("toolbar-slot")!;
 const sidebarEl = document.getElementById("sidebar")!;
+const sidebarResizer = document.getElementById("sidebar-resizer")!;
 const welcomeSlot = document.getElementById("welcome-slot")!;
 const editorPane = document.getElementById("editor-pane")!;
 const splitResizer = document.getElementById("split-resizer")!;
@@ -137,6 +145,7 @@ const statusPathEl = document.getElementById("status-path")!;
 const statusStatsEl = document.getElementById("status-stats")!;
 const statusModeEl = document.getElementById("status-mode")!;
 const toastContainer = document.getElementById("toast-container")!;
+const dropOverlay = document.getElementById("drop-overlay")!;
 
 // Runtime state
 let currentToc: TocItem[] = [];
@@ -147,11 +156,15 @@ const expandedDirs = new Map<string, FileTreeNode[]>();
 let codeEditor: LeafCodeEditor | null = null;
 let editorLoadingPromise: Promise<LeafCodeEditor> | null = null;
 let detachScrollSync: (() => void) | null = null;
+let currentDisplayedTabId: string | null = null;
 let lastRenderedTabId: string | null = null;
 let lastRenderedContent: string | null = null;
 let lastRenderedTheme: "light" | "dark" | null = null;
+let lastRenderedDir: string | null = null;
 let renderVersion = 0;
 let previewDebounceTimer: number | null = null;
+let tocClickLockUntil = 0;
+let isClosingWindow = false;
 
 function showToast(text: string, isError = false): void {
   const item = document.createElement("div");
@@ -164,56 +177,58 @@ function showToast(text: string, isError = false): void {
 function applyTheme(): void {
   const resolved = settingsStore.getResolvedTheme();
   document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.style.setProperty("--sidebar-width", `${settingsStore.get().sidebarWidth}px`);
   void setWindowTheme(resolved);
   codeEditor?.setTheme(resolved);
-
-  if (lastRenderedTheme !== null && lastRenderedTheme !== resolved) {
-    lastRenderedContent = null; // re-render Mermaid in new theme
-    void renderActivePreview(true);
-  }
 }
 
-async function ensureEditorMounted(initialDoc: string): Promise<LeafCodeEditor> {
+async function ensureEditorMounted(tab: DocumentTab): Promise<LeafCodeEditor> {
   if (codeEditor) return codeEditor;
   if (editorLoadingPromise) return editorLoadingPromise;
 
   editorLoadingPromise = import("./editor/codeEditor").then(({ LeafCodeEditor }) => {
-    const editor = new LeafCodeEditor(editorPane, initialDoc, settingsStore.getResolvedTheme(), {
-      onChange: (nextVal) => {
-        const active = tabStore.getActiveTab();
-        if (!active) return;
-        tabStore.updateContent(active.id, nextVal);
-        schedulePreviewUpdate();
-      },
-      onPasteImage: async (blob, ext) => {
-        const active = tabStore.getActiveTab();
-        if (!active) return null;
-        if (!active.path) {
-          await showNotice(
-            "请先保存文档",
-            "新建文档尚未保存到本地磁盘，无法确定 assets 图片目录。请先按 Ctrl+S 保存文档后再粘贴图片。",
-            "info"
-          );
-          return null;
-        }
-        if (!isTauriRuntime()) {
-          showToast("浏览器预览模式不支持本地图片落盘", true);
-          return null;
-        }
-        try {
-          const buf = new Uint8Array(await blob.arrayBuffer());
-          const relPath = await savePastedImage(active.path, buf, ext);
-          showToast(`已保存图片至 ${relPath}`);
-          return relPath;
-        } catch (err) {
-          showToast(`保存图片失败: ${String(err)}`, true);
-          return null;
-        }
-      },
-      onSaveShortcut: () => {
-        void handleSaveActive();
-      },
-    });
+    const editor = new LeafCodeEditor(
+      editorPane,
+      tab.id,
+      tab.content,
+      settingsStore.getResolvedTheme(),
+      {
+        onChange: (nextVal) => {
+          const active = tabStore.getActiveTab();
+          if (!active) return;
+          tabStore.updateContent(active.id, nextVal);
+          schedulePreviewUpdate();
+        },
+        onPasteImage: async (blob, ext) => {
+          const active = tabStore.getActiveTab();
+          if (!active) return null;
+          if (!active.path) {
+            await showNotice(
+              "请先保存文档",
+              "新建文档尚未保存到本地磁盘，无法确定 assets 图片目录。请先按 Ctrl+S 保存文档后再粘贴图片。",
+              "info"
+            );
+            return null;
+          }
+          if (!isTauriRuntime()) {
+            showToast("浏览器预览模式不支持本地图片落盘", true);
+            return null;
+          }
+          try {
+            const buf = new Uint8Array(await blob.arrayBuffer());
+            const relPath = await savePastedImage(active.path, buf, ext);
+            showToast(`已保存图片至 ${relPath}`);
+            return relPath;
+          } catch (err) {
+            showToast(`保存图片失败: ${String(err)}`, true);
+            return null;
+          }
+        },
+        onSaveShortcut: () => {
+          void handleSaveActive();
+        },
+      }
+    );
     codeEditor = editor;
     detachScrollSync?.();
     detachScrollSync = attachScrollSync(
@@ -233,8 +248,19 @@ function schedulePreviewUpdate(): void {
   }
   previewDebounceTimer = window.setTimeout(() => {
     previewDebounceTimer = null;
+    const active = tabStore.getActiveTab();
+    if (!active) return;
+    if (active.mode === "edit") {
+      // Keep TOC up to date even in pure Edit mode without rendering preview DOM
+      const parsed = renderMarkdown(active.content);
+      currentToc = parsed.toc;
+      if (settingsStore.get().sidebarOpen && settingsStore.get().sidebarPanel === "toc") {
+        renderSidebarUI();
+      }
+      return;
+    }
     void renderActivePreview(false);
-  }, 120);
+  }, 160);
 }
 
 async function renderActivePreview(force: boolean): Promise<void> {
@@ -246,23 +272,36 @@ async function renderActivePreview(force: boolean): Promise<void> {
     !force &&
     lastRenderedTabId === active.id &&
     lastRenderedContent === active.content &&
-    lastRenderedTheme === theme
+    lastRenderedTheme === theme &&
+    lastRenderedDir === active.dir
   ) {
     return;
   }
 
+  const isSameTab = lastRenderedTabId === active.id;
+  const savedScrollTop = isSameTab ? previewPane.scrollTop : active.scrollTop;
+
   lastRenderedTabId = active.id;
   lastRenderedContent = active.content;
   lastRenderedTheme = theme;
+  lastRenderedDir = active.dir;
 
   const version = ++renderVersion;
   const result = renderMarkdown(active.content, {
     resolveImageSrc: (rawSrc) => resolveLocalImageSrc(active.dir, rawSrc),
   });
 
+  const prevTocKey = currentToc.map((t) => `${t.id}:${t.text}:${t.level}`).join("|");
+  const nextTocKey = result.toc.map((t) => `${t.id}:${t.text}:${t.level}`).join("|");
   currentToc = result.toc;
-  activeHeadingId = result.toc[0]?.id ?? null;
+  if (!activeHeadingId || !result.toc.some((t) => t.id === activeHeadingId)) {
+    activeHeadingId = result.toc[0]?.id ?? null;
+  }
+
   markdownBody.innerHTML = result.html;
+
+  // Restore scroll position cleanly
+  previewPane.scrollTop = savedScrollTop;
 
   // Bind broken image fallbacks gracefully
   const images = markdownBody.querySelectorAll<HTMLImageElement>("img");
@@ -276,7 +315,10 @@ async function renderActivePreview(force: boolean): Promise<void> {
     });
   }
 
-  renderSidebarUI();
+  // Only re-render sidebar if TOC structure changed or tab switched
+  if (!isSameTab || prevTocKey !== nextTocKey) {
+    renderSidebarUI();
+  }
 
   await enhanceRenderedContent(
     markdownBody,
@@ -316,6 +358,8 @@ function updateStatusBar(tab: DocumentTab | null): void {
 function renderSidebarUI(): void {
   const settings = settingsStore.get();
   const active = tabStore.getActiveTab();
+  sidebarResizer.classList.toggle("hidden", !settings.sidebarOpen);
+
   renderSidebar(
     sidebarEl,
     {
@@ -332,16 +376,29 @@ function renderSidebarUI(): void {
       onSwitchPanel: (panel) => {
         settingsStore.setSidebarPanel(panel);
       },
-      onJumpToHeading: (id) => {
-        const target = markdownBody.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+      onJumpToHeading: (item) => {
+        const currentTab = tabStore.getActiveTab();
+        if (!currentTab) return;
+
+        activeHeadingId = item.id;
+        tocClickLockUntil = performance.now() + 700;
+        updateActiveTocHighlight(sidebarEl, activeHeadingId);
+
+        if (currentTab.mode === "edit") {
+          codeEditor?.scrollToLine(item.line);
+          return;
+        }
+        const target = markdownBody.querySelector<HTMLElement>(`[id="${CSS.escape(item.id)}"]`);
         if (target) {
           target.scrollIntoView({ behavior: "smooth", block: "start" });
-          activeHeadingId = id;
-          renderSidebarUI();
         }
       },
       onOpenFolder: () => {
         void handleOpenFolder();
+      },
+      onRefreshFolder: () => {
+        const folder = settingsStore.get().lastFolder;
+        if (folder) void loadRootFolder(folder);
       },
       onToggleDir: (dirPath) => {
         void handleToggleFolderNode(dirPath);
@@ -353,9 +410,8 @@ function renderSidebarUI(): void {
   );
 }
 
-function renderAll(): void {
+function renderChrome(active: DocumentTab | null): void {
   const tabs = tabStore.getTabs();
-  const active = tabStore.getActiveTab();
   const settings = settingsStore.get();
 
   renderTabBar(tabbarSlot, tabs, active?.id ?? null, {
@@ -386,6 +442,9 @@ function renderAll(): void {
       onSave: () => {
         void handleSaveActive();
       },
+      onSaveAs: () => {
+        void handleSaveAsActive();
+      },
       onSetMode: (mode) => {
         if (active) tabStore.setMode(active.id, mode);
       },
@@ -400,10 +459,26 @@ function renderAll(): void {
   );
 
   updateStatusBar(active);
+}
+
+function renderAll(): void {
+  const active = tabStore.getActiveTab();
+  const settings = settingsStore.get();
+
+  // Save outgoing tab's preview scroll position before switching
+  if (currentDisplayedTabId && currentDisplayedTabId !== active?.id) {
+    tabStore.setScrollTop(currentDisplayedTabId, previewPane.scrollTop);
+  }
+  currentDisplayedTabId = active?.id ?? null;
+
+  renderChrome(active);
 
   if (!active) {
     currentToc = [];
     activeHeadingId = null;
+    lastRenderedTabId = null;
+    lastRenderedContent = null;
+    lastRenderedDir = null;
     welcomeSlot.classList.remove("hidden");
     editorPane.classList.add("hidden");
     splitResizer.classList.add("hidden");
@@ -414,6 +489,7 @@ function renderAll(): void {
       onOpenFolder: () => void handleOpenFolder(),
       onNewFile: () => tabStore.createUntitled(),
       onOpenRecent: (p) => void openFileByPath(p),
+      onRemoveRecent: (p) => settingsStore.removeRecentFile(p),
       onOpenSample: () => openSampleDoc(),
     });
     renderSidebarUI();
@@ -435,18 +511,31 @@ function renderAll(): void {
   }
 
   if (showEditor) {
-    void ensureEditorMounted(active.content).then((editor) => {
-      editor.setDoc(active.content);
-      if (active.mode === "edit") {
+    const targetTabId = active.id;
+    const targetContent = active.content;
+    const targetMode = active.mode;
+    void ensureEditorMounted(active).then((editor) => {
+      // Guard against tab switch while editor chunk was loading
+      const current = tabStore.getActiveTab();
+      if (!current || current.id !== targetTabId) return;
+      editor.switchTab(targetTabId, current.content || targetContent);
+      if (targetMode === "edit") {
         editor.focus();
       }
     });
   }
 
-  renderSidebarUI();
-
   if (showPreview) {
+    renderSidebarUI();
     void renderActivePreview(false);
+  } else {
+    // Keep TOC accurate when entering Edit mode directly on another tab
+    if (lastRenderedTabId !== active.id || lastRenderedContent !== active.content) {
+      const parsed = renderMarkdown(active.content);
+      currentToc = parsed.toc;
+      activeHeadingId = parsed.toc[0]?.id ?? null;
+    }
+    renderSidebarUI();
   }
 }
 
@@ -524,20 +613,21 @@ async function handleToggleFolderNode(dirPath: string): Promise<void> {
   }
 }
 
-async function saveTab(tab: DocumentTab): Promise<boolean> {
+async function saveTab(tab: DocumentTab, forceSaveAs = false): Promise<boolean> {
   if (!isTauriRuntime()) {
     tabStore.markSaved(tab.id);
     showToast("已保存（预览模式）");
     return true;
   }
 
-  let targetPath = tab.path;
+  let targetPath = forceSaveAs ? null : tab.path;
   if (!targetPath) {
     targetPath = await saveMarkdownDialog(tab.name);
     if (!targetPath) return false;
   }
 
   try {
+    const prevDir = tab.dir;
     await saveDocument(targetPath, tab.content, tab.eol, tab.hasBom);
     const normalized = targetPath.replace(/\\/g, "/");
     const lastSlash = normalized.lastIndexOf("/");
@@ -545,6 +635,19 @@ async function saveTab(tab: DocumentTab): Promise<boolean> {
     const savedDir = lastSlash >= 0 ? targetPath.slice(0, lastSlash) : "";
     tabStore.markSaved(tab.id, targetPath, savedDir, savedName);
     settingsStore.addRecentFile(targetPath, savedName);
+
+    // If directory changed (e.g. untitled -> saved), re-resolve relative images
+    if (prevDir !== savedDir) {
+      lastRenderedDir = null;
+      void renderActivePreview(true);
+    }
+
+    // Auto-refresh open folder tree if saved inside it
+    const openFolder = settingsStore.get().lastFolder;
+    if (openFolder && normalized.toLowerCase().startsWith(openFolder.replace(/\\/g, "/").toLowerCase())) {
+      void loadRootFolder(openFolder);
+    }
+
     showToast(`已保存 ${savedName}`);
     return true;
   } catch (err) {
@@ -556,7 +659,13 @@ async function saveTab(tab: DocumentTab): Promise<boolean> {
 async function handleSaveActive(): Promise<boolean> {
   const active = tabStore.getActiveTab();
   if (!active) return false;
-  return saveTab(active);
+  return saveTab(active, false);
+}
+
+async function handleSaveAsActive(): Promise<boolean> {
+  const active = tabStore.getActiveTab();
+  if (!active) return false;
+  return saveTab(active, true);
 }
 
 async function handleCloseTab(id: string): Promise<boolean> {
@@ -564,34 +673,67 @@ async function handleCloseTab(id: string): Promise<boolean> {
   if (!tab) return true;
 
   if (tab.isDirty) {
-    const choice = await confirmUnsavedDialog(tab.name);
+    const choice = await showUnsavedConfirmModal(tab.name);
     if (choice === "cancel") return false;
     if (choice === "save") {
-      const saved = await saveTab(tab);
+      const saved = await saveTab(tab, false);
       if (!saved) return false;
     }
   }
 
+  codeEditor?.disposeTab(id);
   tabStore.closeTab(id);
   return true;
+}
+
+async function buildExportBodyHtml(tab: DocumentTab, theme: "light" | "dark"): Promise<string> {
+  // Always render into a detached container so pure Edit mode never flickers
+  // and local images can be cleanly inlined as Data URIs for offline sharing.
+  const container = document.createElement("div");
+  const result = renderMarkdown(tab.content);
+  container.innerHTML = result.html;
+
+  await enhanceRenderedContent(
+    container,
+    {
+      hasCodeBlocks: result.hasCodeBlocks,
+      hasMath: result.hasMath,
+      hasMermaid: result.hasMermaid,
+    },
+    theme,
+    () => false
+  );
+
+  if (isTauriRuntime()) {
+    const images = Array.from(container.querySelectorAll<HTMLImageElement>("img"));
+    await Promise.all(
+      images.map(async (img) => {
+        const orig = img.getAttribute("data-original-src") ?? img.getAttribute("src") ?? "";
+        if (!orig || /^(?:https?:|data:|blob:)/i.test(orig)) return;
+        const absPath = resolveLocalImagePath(tab.dir, orig);
+        if (!absPath) return;
+        const dataUri = await readLocalImageDataUri(absPath);
+        if (dataUri) {
+          img.setAttribute("src", dataUri);
+        }
+      })
+    );
+  }
+
+  return container.innerHTML;
 }
 
 async function handleExportHtml(): Promise<void> {
   const active = tabStore.getActiveTab();
   if (!active) return;
 
-  // Ensure preview is rendered (even if user is in pure Edit mode)
-  if (active.mode === "edit") {
-    const prevMode = active.mode;
-    tabStore.setMode(active.id, "split");
-    await renderActivePreview(true);
-    tabStore.setMode(active.id, prevMode);
-  }
+  const theme = settingsStore.getResolvedTheme();
+  const bodyHtml = await buildExportBodyHtml(active, theme);
 
   const standalone = buildStandaloneHtml({
     title: active.name.replace(/\.(md|markdown|mdown|mkd)$/i, ""),
-    bodyHtml: markdownBody.innerHTML,
-    theme: settingsStore.getResolvedTheme(),
+    bodyHtml,
+    theme,
     katexCss: getLoadedKatexCss() ?? undefined,
   });
 
@@ -600,9 +742,10 @@ async function handleExportHtml(): Promise<void> {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${active.name.replace(/\.md$/i, "")}.html`;
+    a.download = `${active.name.replace(/\.(md|markdown|mdown|mkd)$/i, "")}.html`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast("已导出独立 HTML 文档");
     return;
   }
 
@@ -663,15 +806,21 @@ markdownBody.addEventListener("click", (e) => {
   }
 });
 
-// TOC scroll-spy in preview pane
+// Lightweight TOC scroll-spy (only toggles active class, never destroys sidebar DOM)
 previewPane.addEventListener(
   "scroll",
   () => {
-    if (currentToc.length === 0) return;
-    const headings = Array.from(markdownBody.querySelectorAll<HTMLElement>("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]"));
+    const active = tabStore.getActiveTab();
+    if (active) {
+      tabStore.setScrollTop(active.id, previewPane.scrollTop);
+    }
+    if (currentToc.length === 0 || performance.now() < tocClickLockUntil) return;
+    const headings = Array.from(
+      markdownBody.querySelectorAll<HTMLElement>("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]")
+    );
     if (headings.length === 0) return;
 
-    const topOffset = previewPane.getBoundingClientRect().top + 60;
+    const topOffset = previewPane.getBoundingClientRect().top + 64;
     let current = headings[0].id;
     for (const h of headings) {
       if (h.getBoundingClientRect().top <= topOffset) {
@@ -682,11 +831,32 @@ previewPane.addEventListener(
     }
     if (current !== activeHeadingId) {
       activeHeadingId = current;
-      renderSidebarUI();
+      updateActiveTocHighlight(sidebarEl, activeHeadingId);
     }
   },
   { passive: true }
 );
+
+// Sidebar width drag resizer
+sidebarResizer.addEventListener("mousedown", (e) => {
+  e.preventDefault();
+  sidebarResizer.classList.add("dragging");
+
+  const onMove = (ev: MouseEvent) => {
+    const nextWidth = Math.min(420, Math.max(190, ev.clientX));
+    document.documentElement.style.setProperty("--sidebar-width", `${nextWidth}px`);
+    settingsStore.setSidebarWidth(nextWidth);
+  };
+
+  const onUp = () => {
+    sidebarResizer.classList.remove("dragging");
+    window.removeEventListener("mousemove", onMove);
+    window.removeEventListener("mouseup", onUp);
+  };
+
+  window.addEventListener("mousemove", onMove);
+  window.addEventListener("mouseup", onUp);
+});
 
 // Split pane drag resizer
 splitResizer.addEventListener("mousedown", (e) => {
@@ -726,6 +896,12 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  if (mod && e.shiftKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    void handleSaveAsActive();
+    return;
+  }
+
   if (mod && e.key.toLowerCase() === "s") {
     e.preventDefault();
     void handleSaveActive();
@@ -738,6 +914,12 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       void handleCloseTab(active.id);
     }
+    return;
+  }
+
+  if (mod && e.key === "Tab") {
+    e.preventDefault();
+    tabStore.cycleActiveTab(e.shiftKey ? -1 : 1);
     return;
   }
 
@@ -775,8 +957,20 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// Subscribe stores
-tabStore.subscribe(() => renderAll());
+// Granular store subscriptions: NEVER nuke chrome/preview on normal typing keystrokes
+tabStore.subscribe((reason) => {
+  const active = tabStore.getActiveTab();
+  if (reason === "content") {
+    updateStatusBar(active);
+    return;
+  }
+  if (reason === "dirty") {
+    renderChrome(active);
+    return;
+  }
+  renderAll();
+});
+
 settingsStore.subscribe(() => {
   applyTheme();
   renderAll();
@@ -805,25 +999,35 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  await listenFileDrop((paths) => {
-    for (const p of paths) {
-      void openFileByPath(p);
-    }
+  await listenFileDrop({
+    onEnter: () => dropOverlay.classList.remove("hidden"),
+    onLeave: () => dropOverlay.classList.add("hidden"),
+    onDrop: (paths) => {
+      for (const p of paths) {
+        void openFileByPath(p);
+      }
+    },
   });
 
   await listenCloseRequested(async () => {
-    for (const tab of [...tabStore.getTabs()]) {
-      if (tab.isDirty) {
-        tabStore.setActiveTab(tab.id);
-        const choice = await confirmUnsavedDialog(tab.name);
-        if (choice === "cancel") return false;
-        if (choice === "save") {
-          const ok = await saveTab(tab);
-          if (!ok) return false;
+    if (isClosingWindow) return false;
+    isClosingWindow = true;
+    try {
+      for (const tab of [...tabStore.getTabs()]) {
+        if (tab.isDirty) {
+          tabStore.setActiveTab(tab.id);
+          const choice = await showUnsavedConfirmModal(tab.name);
+          if (choice === "cancel") return false;
+          if (choice === "save") {
+            const ok = await saveTab(tab, false);
+            if (!ok) return false;
+          }
         }
       }
+      return true;
+    } finally {
+      isClosingWindow = false;
     }
-    return true;
   });
 
   const startupFiles = await getStartupFiles();

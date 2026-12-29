@@ -43,11 +43,14 @@ export class SettingsStore {
       if (!raw) return { ...DEFAULT_SETTINGS };
       const parsed = JSON.parse(raw) as Partial<AppSettings>;
       return {
-        theme: parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "system" ? parsed.theme : "system",
+        theme:
+          parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "system"
+            ? parsed.theme
+            : "system",
         sidebarOpen: Boolean(parsed.sidebarOpen),
         sidebarPanel: parsed.sidebarPanel === "files" ? "files" : "toc",
         sidebarWidth:
-          typeof parsed.sidebarWidth === "number" && parsed.sidebarWidth >= 180 && parsed.sidebarWidth <= 420
+          typeof parsed.sidebarWidth === "number" && parsed.sidebarWidth >= 190 && parsed.sidebarWidth <= 420
             ? parsed.sidebarWidth
             : 256,
         recentFiles: Array.isArray(parsed.recentFiles) ? parsed.recentFiles.slice(0, MAX_RECENT) : [],
@@ -119,6 +122,13 @@ export class SettingsStore {
     this.emit();
   }
 
+  setSidebarWidth(width: number): void {
+    const clamped = Math.round(Math.min(420, Math.max(190, width)));
+    if (clamped === this.state.sidebarWidth) return;
+    this.state = { ...this.state, sidebarWidth: clamped };
+    this.persist();
+  }
+
   setLastFolder(folder: string | null): void {
     this.state = { ...this.state, lastFolder: folder };
     this.emit();
@@ -134,6 +144,16 @@ export class SettingsStore {
       MAX_RECENT
     );
     this.state = { ...this.state, recentFiles: updated };
+    this.emit();
+  }
+
+  removeRecentFile(path: string): void {
+    const key = path.replace(/\\/g, "/").toLowerCase();
+    const filtered = this.state.recentFiles.filter(
+      (item) => item.path.replace(/\\/g, "/").toLowerCase() !== key
+    );
+    if (filtered.length === this.state.recentFiles.length) return;
+    this.state = { ...this.state, recentFiles: filtered };
     this.emit();
   }
 }

@@ -5,6 +5,7 @@ export interface WelcomeActions {
   onOpenFolder: () => void;
   onNewFile: () => void;
   onOpenRecent: (path: string) => void;
+  onRemoveRecent: (path: string) => void;
   onOpenSample: () => void;
 }
 
@@ -56,6 +57,7 @@ export function renderWelcomeView(
         <span><kbd>Ctrl+E</kbd> 阅读 / 编辑</span>
         <span><kbd>Ctrl+\\</kbd> 分屏预览</span>
         <span><kbd>Alt+B</kbd> 侧边栏</span>
+        <span><kbd>Ctrl+Tab</kbd> 切标签</span>
         <span>支持拖入 <code>.md</code> 文件直接阅读</span>
       </div>
     </div>
@@ -74,6 +76,9 @@ export function renderWelcomeView(
     list.className = "welcome-recent-list";
 
     for (const item of recentFiles) {
+      const row = document.createElement("div");
+      row.className = "welcome-recent-row";
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "welcome-recent-item";
@@ -89,7 +94,21 @@ export function renderWelcomeView(
       btn.appendChild(nameSpan);
       btn.appendChild(pathSpan);
       btn.addEventListener("click", () => actions.onOpenRecent(item.path));
-      list.appendChild(btn);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "welcome-recent-remove";
+      removeBtn.title = "从最近列表移除";
+      removeBtn.setAttribute("aria-label", `移除 ${item.name}`);
+      removeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 3L9 9M9 3L3 9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`;
+      removeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        actions.onRemoveRecent(item.path);
+      });
+
+      row.appendChild(btn);
+      row.appendChild(removeBtn);
+      list.appendChild(row);
     }
 
     recentSection.appendChild(list);

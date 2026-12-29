@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 const IGNORED_DIRS: &[&str] = &[".git", "node_modules", "target", ".hg", ".svn", ".DS_Store"];
+const MAX_INLINE_IMAGE_BYTES: usize = 5 * 1024 * 1024; // 5 MB safety cap for HTML export inlining
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -160,7 +161,6 @@ pub fn list_directory(dir: &Path) -> Result<Vec<FileTreeNode>, String> {
         if IGNORED_DIRS.contains(&name.as_str()) {
             continue;
         }
-        // Skip hidden dotfiles/dotfolders except .md files explicitly named with leading dot
         let is_dir = path.is_dir();
         if is_dir && name.starts_with('.') {
             continue;
@@ -255,6 +255,57 @@ pub fn save_clipboard_image(
     Ok(format!("assets/{}", candidate_name))
 }
 
+pub fn read_image_as_data_uri(path: &Path) -> Result<String, String> {
+    let mime = match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        Some("bmp") => "image/bmp",
+        Some("ico") => "image/x-icon",
+        _ => return Err("不支持的图片格式".to_string()),
+    };
+
+    let meta = fs::metadata(path).map_err(|e| format!("无法访问图片 {}: {}", path.display(), e))?;
+    if meta.len() as usize > MAX_INLINE_IMAGE_BYTES {
+        return Err("图片体积超过 5MB 内联上限".to_string());
+    }
+
+    let bytes = fs::read(path).map_err(|e| format!("无法读取图片 {}: {}", path.display(), e))?;
+    Ok(format!("data:{};base64,{}", mime, encode_base64(&bytes)))
+}
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+
+        out.push(TABLE[((n >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((n >> 12) & 0x3F) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[((n >> 6) & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(n & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
 pub fn resolve_relative_path(base_dir: &Path, rel_path: &str) -> String {
     let joined = base_dir.join(rel_path);
     let normalized = normalize_path(&joined);
@@ -263,14 +314,21 @@ pub fn resolve_relative_path(base_dir: &Path, rel_path: &str) -> String {
         .into_owned()
 }
 
-pub fn extract_file_args(args: &[String]) -> Vec<String> {
+pub fn extract_file_args(args: &[String], base_dir: Option<&Path>) -> Vec<String> {
     args.iter()
         .skip(1)
         .filter(|arg| !arg.starts_with('-') && !arg.trim().is_empty())
         .filter_map(|arg| {
-            let path = PathBuf::from(arg);
-            if path.is_file() {
-                let canonical = fs::canonicalize(&path).unwrap_or(path);
+            let raw_path = PathBuf::from(arg);
+            let candidate = if raw_path.is_absolute() {
+                raw_path
+            } else if let Some(cwd) = base_dir {
+                cwd.join(raw_path)
+            } else {
+                raw_path
+            };
+            if candidate.is_file() {
+                let canonical = fs::canonicalize(&candidate).unwrap_or(candidate);
                 Some(
                     strip_windows_verbatim_prefix(&canonical)
                         .to_string_lossy()
@@ -389,6 +447,41 @@ mod tests {
         let sub = dir.join("notes");
         let resolved = resolve_relative_path(&sub, "../assets/cover.png");
         assert!(resolved.ends_with("assets\\cover.png") || resolved.ends_with("assets/cover.png"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resolves_relative_cli_args_against_cwd() {
+        let dir = make_temp_dir("cli-cwd");
+        let file = dir.join("sample.md");
+        fs::write(&file, "# hi").unwrap();
+
+        let args = vec![
+            "leafmd.exe".to_string(),
+            "--flag".to_string(),
+            "sample.md".to_string(),
+            "missing.md".to_string(),
+        ];
+        let found = extract_file_args(&args, Some(&dir));
+        assert_eq!(found.len(), 1);
+        assert!(found[0].ends_with("sample.md"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn encodes_local_image_as_data_uri() {
+        let dir = make_temp_dir("img-uri");
+        let svg_path = dir.join("icon.svg");
+        fs::write(&svg_path, b"<svg/>").unwrap();
+
+        let uri = read_image_as_data_uri(&svg_path).unwrap();
+        assert_eq!(uri, "data:image/svg+xml;base64,PHN2Zy8+");
+
+        let txt_path = dir.join("note.txt");
+        fs::write(&txt_path, b"hello").unwrap();
+        assert!(read_image_as_data_uri(&txt_path).is_err());
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

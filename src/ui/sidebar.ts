@@ -15,10 +15,19 @@ export interface SidebarProps {
 
 export interface SidebarActions {
   onSwitchPanel: (panel: SidebarPanel) => void;
-  onJumpToHeading: (id: string) => void;
+  onJumpToHeading: (item: TocItem) => void;
   onOpenFolder: () => void;
+  onRefreshFolder: () => void;
   onToggleDir: (path: string) => void;
   onOpenFile: (path: string) => void;
+}
+
+export function updateActiveTocHighlight(container: HTMLElement, activeHeadingId: string | null): void {
+  const items = container.querySelectorAll<HTMLButtonElement>(".toc-item[data-heading-id]");
+  for (const btn of items) {
+    const isActive = activeHeadingId !== null && btn.dataset.headingId === activeHeadingId;
+    btn.classList.toggle("active", isActive);
+  }
 }
 
 export function renderSidebar(
@@ -28,6 +37,9 @@ export function renderSidebar(
 ): void {
   container.classList.toggle("collapsed", !props.open);
   if (!props.open) return;
+
+  const prevBody = container.querySelector<HTMLElement>(".sidebar-body");
+  const prevScrollTop = prevBody ? prevBody.scrollTop : 0;
 
   container.innerHTML = "";
 
@@ -67,13 +79,14 @@ export function renderSidebar(
   }
 
   container.appendChild(body);
+  body.scrollTop = prevScrollTop;
 }
 
 function renderTocPanel(
   container: HTMLElement,
   toc: TocItem[],
   activeHeadingId: string | null,
-  onJump: (id: string) => void
+  onJump: (item: TocItem) => void
 ): void {
   if (toc.length === 0) {
     const empty = document.createElement("div");
@@ -92,11 +105,12 @@ function renderTocPanel(
   for (const item of toc) {
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.dataset.headingId = item.id;
     btn.className = `toc-item${item.id === activeHeadingId ? " active" : ""}`;
     btn.style.paddingLeft = `${12 + (item.level - minLevel) * 14}px`;
     btn.textContent = item.text;
     btn.title = item.text;
-    btn.addEventListener("click", () => onJump(item.id));
+    btn.addEventListener("click", () => onJump(item));
     list.appendChild(btn);
   }
 
@@ -124,14 +138,28 @@ function renderFilesPanel(
     nameSpan.textContent = "未打开文件夹";
   }
 
+  const folderActions = document.createElement("div");
+  folderActions.className = "folder-actions";
+
+  if (folderPath) {
+    const refreshBtn = document.createElement("button");
+    refreshBtn.type = "button";
+    refreshBtn.className = "folder-pick-btn";
+    refreshBtn.textContent = "刷新";
+    refreshBtn.title = "刷新目录树";
+    refreshBtn.addEventListener("click", actions.onRefreshFolder);
+    folderActions.appendChild(refreshBtn);
+  }
+
   const pickBtn = document.createElement("button");
   pickBtn.type = "button";
   pickBtn.className = "folder-pick-btn";
   pickBtn.textContent = folderPath ? "切换" : "选择目录";
   pickBtn.addEventListener("click", actions.onOpenFolder);
+  folderActions.appendChild(pickBtn);
 
   folderBar.appendChild(nameSpan);
-  folderBar.appendChild(pickBtn);
+  folderBar.appendChild(folderActions);
   container.appendChild(folderBar);
 
   if (!folderPath) {
@@ -176,16 +204,20 @@ function appendTreeNodes(
     const isActive = !node.isDir && normalizePath(node.path) === activeNorm;
     const isExpanded = node.isDir && expandedDirs.has(node.path);
 
-    row.className = `tree-row${node.isDir ? " is-dir" : " is-file"}${isActive ? " active" : ""}`;
+    row.className = `tree-row${node.isDir ? " is-dir" : " is-file"}${!node.hasChildren && node.isDir ? " is-empty-dir" : ""}${isActive ? " active" : ""}`;
     row.style.paddingLeft = `${10 + depth * 14}px`;
     row.title = node.path;
 
     const icon = document.createElement("span");
     icon.className = "tree-icon";
     if (node.isDir) {
-      icon.innerHTML = isExpanded
-        ? `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`
-        : `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.5 3L7.5 6L4.5 9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      if (!node.hasChildren) {
+        icon.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="1.5" fill="currentColor" opacity="0.5"/></svg>`;
+      } else {
+        icon.innerHTML = isExpanded
+          ? `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+          : `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.5 3L7.5 6L4.5 9" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      }
     } else {
       icon.innerHTML = `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 1.8H7.2L9.5 4.1V10.2H3V1.8Z" stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/></svg>`;
     }
@@ -199,7 +231,9 @@ function appendTreeNodes(
 
     row.addEventListener("click", () => {
       if (node.isDir) {
-        actions.onToggleDir(node.path);
+        if (node.hasChildren) {
+          actions.onToggleDir(node.path);
+        }
       } else {
         actions.onOpenFile(node.path);
       }

@@ -1,8 +1,9 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open, save, ask, message } from "@tauri-apps/plugin-dialog";
+import { open, save, message } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { isWindowsAbsolutePath } from "../core/markdown";
 
 export interface DocumentPayload {
   path: string;
@@ -63,11 +64,38 @@ export async function savePastedImage(
   });
 }
 
-export function resolveLocalImageSrc(baseDir: string | null, rawSrc: string): string {
-  if (!baseDir || !isTauriRuntime()) return rawSrc;
+export async function readLocalImageDataUri(absPath: string): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  try {
+    return await invoke<string>("read_local_image_data_uri", { path: absPath });
+  } catch {
+    return null;
+  }
+}
+
+function safeDecodePath(raw: string): string {
+  const withoutQueryHash = raw.split(/[?#]/)[0] ?? raw;
+  try {
+    return decodeURIComponent(withoutQueryHash);
+  } catch {
+    return withoutQueryHash;
+  }
+}
+
+export function resolveLocalImagePath(baseDir: string | null, rawSrc: string): string | null {
+  const decoded = safeDecodePath(rawSrc.trim());
+  if (!decoded) return null;
+
+  if (isWindowsAbsolutePath(decoded)) {
+    return decoded.replace(/\\/g, "/");
+  }
+  if (decoded.startsWith("/")) {
+    return decoded;
+  }
+  if (!baseDir) return null;
+
   const normalizedBase = baseDir.replace(/\\/g, "/").replace(/\/+$/, "");
-  const cleanRel = rawSrc.replace(/\\/g, "/");
-  // Resolve dot segments manually in frontend for synchronous render speed
+  const cleanRel = decoded.replace(/\\/g, "/");
   const baseParts = normalizedBase.split("/");
   const relParts = cleanRel.split("/");
   const stack = [...baseParts];
@@ -79,7 +107,13 @@ export function resolveLocalImageSrc(baseDir: string | null, rawSrc: string): st
       stack.push(part);
     }
   }
-  const absPath = stack.join("/");
+  return stack.join("/");
+}
+
+export function resolveLocalImageSrc(baseDir: string | null, rawSrc: string): string {
+  if (!isTauriRuntime()) return rawSrc;
+  const absPath = resolveLocalImagePath(baseDir, rawSrc);
+  if (!absPath) return rawSrc;
   return convertFileSrc(absPath);
 }
 
@@ -125,22 +159,11 @@ export async function saveHtmlDialog(defaultName: string): Promise<string | null
   return target ?? null;
 }
 
-export async function confirmUnsavedDialog(fileName: string): Promise<"save" | "discard" | "cancel"> {
-  if (!isTauriRuntime()) {
-    const ok = window.confirm(`「${fileName}」有未保存的修改，是否直接关闭并放弃修改？`);
-    return ok ? "discard" : "cancel";
-  }
-  // Tauri dialog ask provides Yes / No; use explicit wording to avoid accidental loss
-  const shouldSave = await ask(`「${fileName}」有未保存的修改。\n\n选择「是」将先保存更改；选择「否」将放弃未保存更改并关闭。`, {
-    title: "未保存的修改",
-    kind: "warning",
-    okLabel: "保存",
-    cancelLabel: "不保存",
-  });
-  return shouldSave ? "save" : "discard";
-}
-
-export async function showNotice(title: string, text: string, kind: "info" | "warning" | "error" = "info"): Promise<void> {
+export async function showNotice(
+  title: string,
+  text: string,
+  kind: "info" | "warning" | "error" = "info"
+): Promise<void> {
   if (!isTauriRuntime()) {
     window.alert(`${title}\n${text}`);
     return;
@@ -173,9 +196,13 @@ export async function setWindowTitle(title: string): Promise<void> {
 export async function setWindowTheme(theme: "light" | "dark"): Promise<void> {
   if (!isTauriRuntime()) return;
   try {
-    await getCurrentWindow().setTheme(theme);
+    await invoke<void>("set_native_window_theme", { theme });
   } catch {
-    // ignore
+    try {
+      await getCurrentWindow().setTheme(theme);
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -188,16 +215,27 @@ export async function listenOpenFiles(handler: (paths: string[]) => void): Promi
   });
 }
 
-export async function listenFileDrop(handler: (paths: string[]) => void): Promise<() => void> {
+export interface FileDropHandlers {
+  onEnter?: () => void;
+  onLeave?: () => void;
+  onDrop: (paths: string[]) => void;
+}
+
+export async function listenFileDrop(handlers: FileDropHandlers): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
   const win = getCurrentWindow();
   return win.onDragDropEvent((event) => {
-    if (event.payload.type === "drop") {
+    if (event.payload.type === "enter") {
+      handlers.onEnter?.();
+    } else if (event.payload.type === "leave") {
+      handlers.onLeave?.();
+    } else if (event.payload.type === "drop") {
+      handlers.onLeave?.();
       const mdPaths = event.payload.paths.filter((p) =>
         /\.(md|markdown|mdown|mkd|txt)$/i.test(p)
       );
       if (mdPaths.length > 0) {
-        handler(mdPaths);
+        handlers.onDrop(mdPaths);
       }
     }
   });

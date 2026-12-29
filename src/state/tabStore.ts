@@ -1,4 +1,5 @@
 export type ViewMode = "read" | "split" | "edit";
+export type TabChangeReason = "structure" | "dirty" | "content";
 
 export interface DocumentTab {
   id: string;
@@ -24,7 +25,7 @@ export interface OpenDocumentInput {
   mode?: ViewMode;
 }
 
-type Listener = () => void;
+type Listener = (reason: TabChangeReason) => void;
 
 function normalizePathKey(path: string): string {
   return path.replace(/\\/g, "/").toLowerCase();
@@ -44,9 +45,9 @@ export class TabStore {
     };
   }
 
-  private emit(): void {
+  private emit(reason: TabChangeReason): void {
     for (const listener of this.listeners) {
-      listener();
+      listener(reason);
     }
   }
 
@@ -75,7 +76,7 @@ export class TabStore {
       );
       if (existing) {
         this.activeId = existing.id;
-        this.emit();
+        this.emit("structure");
         return existing;
       }
     }
@@ -96,7 +97,7 @@ export class TabStore {
 
     this.tabs.push(tab);
     this.activeId = tab.id;
-    this.emit();
+    this.emit("structure");
     return tab;
   }
 
@@ -117,36 +118,46 @@ export class TabStore {
     if (this.activeId === id) return;
     if (!this.tabs.some((t) => t.id === id)) return;
     this.activeId = id;
-    this.emit();
+    this.emit("structure");
+  }
+
+  cycleActiveTab(delta: 1 | -1): void {
+    if (this.tabs.length <= 1 || !this.activeId) return;
+    const idx = this.tabs.findIndex((t) => t.id === this.activeId);
+    if (idx === -1) return;
+    const nextIdx = (idx + delta + this.tabs.length) % this.tabs.length;
+    this.activeId = this.tabs[nextIdx].id;
+    this.emit("structure");
   }
 
   updateContent(id: string, nextContent: string): void {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab || tab.content === nextContent) return;
+    const wasDirty = tab.isDirty;
     tab.content = nextContent;
     tab.isDirty = tab.content !== tab.savedContent;
-    this.emit();
+    this.emit(tab.isDirty !== wasDirty ? "dirty" : "content");
   }
 
   setMode(id: string, mode: ViewMode): void {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab || tab.mode === mode) return;
     tab.mode = mode;
-    this.emit();
+    this.emit("structure");
   }
 
   toggleReadEdit(id: string): void {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab) return;
     tab.mode = tab.mode === "read" ? "edit" : "read";
-    this.emit();
+    this.emit("structure");
   }
 
   toggleSplit(id: string): void {
     const tab = this.tabs.find((t) => t.id === id);
     if (!tab) return;
     tab.mode = tab.mode === "split" ? "read" : "split";
-    this.emit();
+    this.emit("structure");
   }
 
   markSaved(id: string, savedPath?: string, savedDir?: string, savedName?: string): void {
@@ -157,13 +168,13 @@ export class TabStore {
     if (savedName !== undefined) tab.name = savedName;
     tab.savedContent = tab.content;
     tab.isDirty = false;
-    this.emit();
+    this.emit("structure");
   }
 
   setScrollTop(id: string, scrollTop: number): void {
     const tab = this.tabs.find((t) => t.id === id);
     if (tab) {
-      tab.scrollTop = scrollTop;
+      tab.scrollTop = Math.max(0, scrollTop);
     }
   }
 
@@ -180,6 +191,6 @@ export class TabStore {
         this.activeId = this.tabs[nextIdx].id;
       }
     }
-    this.emit();
+    this.emit("structure");
   }
 }

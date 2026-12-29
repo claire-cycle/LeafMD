@@ -1,12 +1,13 @@
 mod fs_ops;
 
 use fs_ops::{
-    extract_file_args, list_directory, read_markdown_file, resolve_relative_path,
-    save_clipboard_image, write_markdown_file, write_text_file, DocumentPayload, FileTreeNode,
+    extract_file_args, list_directory, read_image_as_data_uri, read_markdown_file,
+    resolve_relative_path, save_clipboard_image, write_markdown_file, write_text_file,
+    DocumentPayload, FileTreeNode,
 };
 use std::path::Path;
 use std::sync::Mutex;
-use tauri::{Emitter, Manager, State};
+use tauri::{Emitter, Manager, State, Theme};
 
 struct StartupFiles(Mutex<Vec<String>>);
 
@@ -55,16 +56,34 @@ fn resolve_local_path(base_dir: String, rel_path: String) -> String {
     resolve_relative_path(Path::new(&base_dir), &rel_path)
 }
 
+#[tauri::command]
+fn read_local_image_data_uri(path: String) -> Result<String, String> {
+    read_image_as_data_uri(Path::new(&path))
+}
+
+#[tauri::command]
+fn set_native_window_theme(window: tauri::WebviewWindow, theme: String) -> Result<(), String> {
+    let target = match theme.as_str() {
+        "dark" => Some(Theme::Dark),
+        "light" => Some(Theme::Light),
+        _ => None,
+    };
+    window
+        .set_theme(target)
+        .map_err(|e| format!("无法设置窗口主题: {}", e))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_args: Vec<String> = std::env::args().collect();
-    let initial_files = extract_file_args(&initial_args);
+    let initial_cwd = std::env::current_dir().ok();
+    let initial_files = extract_file_args(&initial_args, initial_cwd.as_deref());
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            let files = extract_file_args(&argv);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let files = extract_file_args(&argv, Some(Path::new(&cwd)));
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -81,7 +100,9 @@ pub fn run() {
             export_html_file,
             list_folder,
             save_pasted_image,
-            resolve_local_path
+            resolve_local_path,
+            read_local_image_data_uri,
+            set_native_window_theme
         ])
         .run(tauri::generate_context!())
         .expect("error while running LeafMD");

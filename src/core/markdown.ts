@@ -5,6 +5,7 @@ export interface TocItem {
   id: string;
   text: string;
   level: number;
+  line: number;
 }
 
 export interface RenderOptions {
@@ -28,25 +29,37 @@ function escapeHtml(str: string): string {
 }
 
 function slugifyHeading(text: string, seen: Map<string, number>): string {
-  const base = text
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "") || "section";
+  const base =
+    text
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "") || "section";
 
   const count = seen.get(base) ?? 0;
   seen.set(base, count + 1);
   return count === 0 ? base : `${base}-${count + 1}`;
 }
 
+export function isWindowsAbsolutePath(url: string): boolean {
+  return /^[a-zA-Z]:(?:[\\/]|%5[cC])/.test(url.trim());
+}
+
 export function isRelativeResourceUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
   if (trimmed.startsWith("#") || trimmed.startsWith("//")) return false;
+  if (isWindowsAbsolutePath(trimmed)) return false;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) return false;
   return true;
+}
+
+export function isLocalFilesystemImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  return isRelativeResourceUrl(trimmed) || isWindowsAbsolutePath(trimmed);
 }
 
 /**
@@ -64,7 +77,6 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
     if (state.src.slice(startPos, startPos + 2) !== "$$") return false;
 
     const firstLineRest = state.src.slice(startPos + 2, maxPos).trim();
-    // Single-line block math: $$ a + b = c $$
     if (firstLineRest.endsWith("$$") && firstLineRest.length >= 2) {
       const content = firstLineRest.slice(0, -2).trim();
       if (!content) return false;
@@ -116,9 +128,7 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
   md.inline.ruler.after("escape", "leaf_math_inline", (state, silent) => {
     const start = state.pos;
     if (state.src.charCodeAt(start) !== 0x24 /* $ */) return false;
-    // Ignore $$ in inline position (or escaped \$)
     if (state.src.charCodeAt(start + 1) === 0x24) return false;
-    // Don't start math with whitespace immediately after $
     const nextChar = state.src.charCodeAt(start + 1);
     if (Number.isNaN(nextChar) || nextChar === 0x20 || nextChar === 0x09 || nextChar === 0x0a) {
       return false;
@@ -135,7 +145,6 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
         return false;
       }
       if (ch === 0x24 /* $ */) {
-        // Closing $ cannot be preceded by space and cannot be followed immediately by digit ($5 and $10)
         const prevChar = state.src.charCodeAt(pos - 1);
         const afterChar = state.src.charCodeAt(pos + 1);
         if (prevChar === 0x20 || prevChar === 0x09) return false;
@@ -223,12 +232,13 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
   });
   taskListPlugin(md);
 
-  // Heading IDs + TOC extraction
+  // Heading IDs + TOC extraction (with 1-based source line numbers for Edit-mode jumping)
   md.core.ruler.after("leaf_task_lists", "leaf_toc", (state) => {
     const tokens = state.tokens;
     for (let i = 0; i < tokens.length; i++) {
       if (tokens[i].type === "heading_open") {
         const level = Number(tokens[i].tag.slice(1));
+        const line = (tokens[i].map?.[0] ?? 0) + 1;
         const inline = tokens[i + 1];
         const text = inline?.children
           ? inline.children
@@ -238,7 +248,7 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
           : inline?.content ?? "";
         const id = slugifyHeading(text, slugMap);
         tokens[i].attrSet("id", id);
-        toc.push({ id, text: text.trim() || id, level });
+        toc.push({ id, text: text.trim() || id, level, line });
       }
     }
   });
@@ -269,7 +279,7 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
     );
   };
 
-  // Relative image path resolution & original-src metadata
+  // Local image path resolution & original-src metadata
   const defaultImageRender =
     md.renderer.rules.image ||
     ((tokens, idx, opts, _env, self) => self.renderToken(tokens, idx, opts));
@@ -279,7 +289,7 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
     const rawSrc = token.attrGet("src") ?? "";
     if (rawSrc) {
       token.attrSet("data-original-src", rawSrc);
-      if (isRelativeResourceUrl(rawSrc) && options.resolveImageSrc) {
+      if (isLocalFilesystemImageUrl(rawSrc) && options.resolveImageSrc) {
         token.attrSet("src", options.resolveImageSrc(rawSrc));
       }
     }
@@ -315,8 +325,6 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
       "checked",
       "disabled",
       "loading",
-      "data-math",
-      "data-mermaid",
       "data-original-src",
       "data-copy-code",
     ],

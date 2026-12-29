@@ -13,10 +13,18 @@ export interface ToolbarActions {
   onOpenFile: () => void;
   onOpenFolder: () => void;
   onSave: () => void;
+  onSaveAs: () => void;
   onSetMode: (mode: ViewMode) => void;
   onExportHtml: () => void;
   onExportPdf: () => void;
   onToggleTheme: () => void;
+}
+
+let activeDropdownCleanup: (() => void) | null = null;
+
+export function closeToolbarMenus(): void {
+  activeDropdownCleanup?.();
+  activeDropdownCleanup = null;
 }
 
 export function renderToolbar(
@@ -24,6 +32,7 @@ export function renderToolbar(
   state: ToolbarState,
   actions: ToolbarActions
 ): void {
+  closeToolbarMenus();
   container.innerHTML = "";
 
   const group = document.createElement("div");
@@ -50,7 +59,7 @@ export function renderToolbar(
   if (state.hasActiveTab) {
     // Save button
     const saveBtn = makeIconBtn(
-      "保存 (Ctrl+S)",
+      "保存 (Ctrl+S，另存为 Ctrl+Shift+S)",
       `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 3.5C3 2.95 3.45 2.5 4 2.5H10.6L13 4.9V12.5C13 13.05 12.55 13.5 12 13.5H4C3.45 13.5 3 13.05 3 12.5V3.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.5 2.5V6H10V2.5" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 13.5V9.5H10.5V13.5" stroke="currentColor" stroke-width="1.2"/></svg>`,
       state.isDirty
     );
@@ -81,12 +90,12 @@ export function renderToolbar(
     }
     group.appendChild(seg);
 
-    // Export dropdown
+    // Export & Save As dropdown
     const exportWrap = document.createElement("div");
     exportWrap.className = "export-menu-wrap";
 
     const exportBtn = makeIconBtn(
-      "导出为 HTML / PDF",
+      "另存为 / 导出 HTML / PDF",
       `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2.5V9.5M8 2.5L5.2 5.3M8 2.5L10.8 5.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 10.5V12C3 12.83 3.67 13.5 4.5 13.5H11.5C12.33 13.5 13 12.83 13 12V10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`,
       false
     );
@@ -94,12 +103,21 @@ export function renderToolbar(
     const dropdown = document.createElement("div");
     dropdown.className = "export-dropdown hidden";
 
+    const saveAsItem = document.createElement("button");
+    saveAsItem.type = "button";
+    saveAsItem.className = "dropdown-item";
+    saveAsItem.textContent = "另存为 Markdown…";
+    saveAsItem.addEventListener("click", () => {
+      closeToolbarMenus();
+      actions.onSaveAs();
+    });
+
     const htmlItem = document.createElement("button");
     htmlItem.type = "button";
     htmlItem.className = "dropdown-item";
     htmlItem.textContent = "导出独立 HTML";
     htmlItem.addEventListener("click", () => {
-      dropdown.classList.add("hidden");
+      closeToolbarMenus();
       actions.onExportHtml();
     });
 
@@ -108,25 +126,37 @@ export function renderToolbar(
     pdfItem.className = "dropdown-item";
     pdfItem.textContent = "导出 / 打印 PDF";
     pdfItem.addEventListener("click", () => {
-      dropdown.classList.add("hidden");
+      closeToolbarMenus();
       actions.onExportPdf();
     });
 
+    dropdown.appendChild(saveAsItem);
     dropdown.appendChild(htmlItem);
     dropdown.appendChild(pdfItem);
 
     exportBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const willOpen = dropdown.classList.contains("hidden");
-      dropdown.classList.toggle("hidden", !willOpen);
+      closeToolbarMenus();
       if (willOpen) {
-        const closeOnOutside = (ev: MouseEvent) => {
+        dropdown.classList.remove("hidden");
+        const onOutsideClick = (ev: MouseEvent) => {
           if (!exportWrap.contains(ev.target as Node)) {
-            dropdown.classList.add("hidden");
-            window.removeEventListener("click", closeOnOutside);
+            closeToolbarMenus();
           }
         };
-        window.addEventListener("click", closeOnOutside);
+        const onEsc = (ev: KeyboardEvent) => {
+          if (ev.key === "Escape") {
+            closeToolbarMenus();
+          }
+        };
+        window.addEventListener("click", onOutsideClick);
+        window.addEventListener("keydown", onEsc);
+        activeDropdownCleanup = () => {
+          dropdown.classList.add("hidden");
+          window.removeEventListener("click", onOutsideClick);
+          window.removeEventListener("keydown", onEsc);
+        };
       }
     });
 
