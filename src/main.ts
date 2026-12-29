@@ -76,7 +76,7 @@ $$
 flowchart LR
   A[双击 .md 文件] --> B[秒开纯阅读视图]
   B -->|按 Ctrl+E| C[按需加载 CodeMirror 6]
-  B -->|按 Ctrl+\\| D[分屏实时预览 + 滚动同步]
+  B -->|"按 Ctrl+反斜杠"| D[分屏实时预览 + 滚动同步]
   C --> E[Ctrl+S 原子安全保存]
   D --> E
 \`\`\`

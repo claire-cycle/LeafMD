@@ -159,13 +159,13 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
   md.renderer.rules.leaf_math_block = (tokens, idx) => {
     onMathFound();
     const expr = tokens[idx].content;
-    return `<div class="leaf-math-block" data-math="${escapeHtml(expr)}"><code>${escapeHtml(expr)}</code></div>\n`;
+    return `<div class="leaf-math-block"><code class="leaf-math-source">${escapeHtml(expr)}</code></div>\n`;
   };
 
   md.renderer.rules.leaf_math_inline = (tokens, idx) => {
     onMathFound();
     const expr = tokens[idx].content;
-    return `<span class="leaf-math-inline" data-math="${escapeHtml(expr)}"><code>${escapeHtml(expr)}</code></span>`;
+    return `<span class="leaf-math-inline"><code class="leaf-math-source">${escapeHtml(expr)}</code></span>`;
   };
 }
 
@@ -252,7 +252,7 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
 
     if (lang === "mermaid") {
       hasMermaid = true;
-      return `<div class="leaf-mermaid" data-mermaid="${escapeHtml(code)}"><pre class="leaf-mermaid-source"><code>${escapeHtml(code)}</code></pre></div>\n`;
+      return `<div class="leaf-mermaid"><pre class="leaf-mermaid-source"><code>${escapeHtml(code)}</code></pre></div>\n`;
     }
 
     hasCodeBlocks = true;

@@ -31,9 +31,9 @@ describe("renderMarkdown", () => {
     expect(res.hasMermaid).toBe(false);
   });
 
-  it("detects math without mangling underscores and detects mermaid/code blocks", () => {
+  it("detects math without mangling underscores/angle-brackets and preserves mermaid arrows", () => {
     const md = [
-      "行内公式 $a_1 + b_2 = c_3$ 与普通价格 $5 到 $10。",
+      "行内公式 $a_1 < b_2 + c_3$ 与普通价格 $5 到 $10。",
       "",
       "$$",
       "E = mc^2",
@@ -53,10 +53,11 @@ describe("renderMarkdown", () => {
     expect(res.hasMath).toBe(true);
     expect(res.hasMermaid).toBe(true);
     expect(res.hasCodeBlocks).toBe(true);
-    expect(res.html).toContain('data-math="a_1 + b_2 = c_3"');
-    expect(res.html).toContain('data-math="E = mc^2"');
+    expect(res.html).toContain('<code class="leaf-math-source">a_1 &lt; b_2 + c_3</code>');
+    expect(res.html).toContain('<code class="leaf-math-source">E = mc^2</code>');
     expect(res.html).toContain("普通价格 $5 到 $10");
-    expect(res.html).toContain("leaf-mermaid");
+    expect(res.html).toContain('class="leaf-mermaid"');
+    expect(res.html).toContain("A --&gt; B");
     expect(res.html).toContain("leaf-copy-btn");
   });
 

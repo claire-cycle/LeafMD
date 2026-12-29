@@ -58,17 +58,21 @@ export async function enhanceRenderedContent(
   if (flags.hasCodeBlocks) {
     tasks.push(
       (async () => {
-        const hljsMod = await import("highlight.js/lib/common");
-        if (isStale()) return;
-        const hljs = hljsMod.default;
-        const codeNodes = root.querySelectorAll<HTMLElement>(".leaf-code-block pre code");
-        for (const block of codeNodes) {
-          if (block.dataset.highlighted === "yes") continue;
-          try {
-            hljs.highlightElement(block);
-          } catch {
-            // Fallback to plain code block if language is unknown
+        try {
+          const hljsMod = await import("highlight.js/lib/common");
+          if (isStale()) return;
+          const hljs = hljsMod.default;
+          const codeNodes = root.querySelectorAll<HTMLElement>(".leaf-code-block pre code");
+          for (const block of codeNodes) {
+            if (block.dataset.highlighted === "yes") continue;
+            try {
+              hljs.highlightElement(block);
+            } catch {
+              // Fallback to plain code block if language is unknown
+            }
           }
+        } catch (err) {
+          console.error("Failed to load highlight.js:", err);
         }
       })()
     );
@@ -77,23 +81,29 @@ export async function enhanceRenderedContent(
   if (flags.hasMath) {
     tasks.push(
       (async () => {
-        const katexMod = await ensureKatexLoaded();
-        if (isStale()) return;
-        const katex = katexMod.default;
-        const nodes = root.querySelectorAll<HTMLElement>("[data-math]");
-        for (const el of nodes) {
-          const expr = el.getAttribute("data-math") ?? "";
-          const displayMode = el.classList.contains("leaf-math-block");
-          try {
-            katex.render(expr, el, {
-              displayMode,
-              throwOnError: true,
-              strict: "ignore",
-            });
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            renderInlineError(el, "公式语法错误", msg, expr);
+        try {
+          const katexMod = await ensureKatexLoaded();
+          if (isStale()) return;
+          const katex = katexMod.default;
+          const nodes = root.querySelectorAll<HTMLElement>(".leaf-math-block, .leaf-math-inline");
+          for (const el of nodes) {
+            const sourceEl = el.querySelector<HTMLElement>(".leaf-math-source");
+            if (!sourceEl) continue;
+            const expr = sourceEl.textContent ?? "";
+            const displayMode = el.classList.contains("leaf-math-block");
+            try {
+              katex.render(expr, el, {
+                displayMode,
+                throwOnError: true,
+                strict: "ignore",
+              });
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              renderInlineError(el, "公式语法错误", msg, expr);
+            }
           }
+        } catch (err) {
+          console.error("Failed to load KaTeX:", err);
         }
       })()
     );
@@ -102,32 +112,45 @@ export async function enhanceRenderedContent(
   if (flags.hasMermaid) {
     tasks.push(
       (async () => {
-        const mermaidMod = await import("mermaid");
-        if (isStale()) return;
-        const mermaid = mermaidMod.default;
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          theme: theme === "dark" ? "dark" : "neutral",
-          fontFamily:
-            '"Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI", sans-serif',
-        });
+        const nodes = Array.from(root.querySelectorAll<HTMLElement>(".leaf-mermaid"));
+        if (nodes.length === 0) return;
 
-        const nodes = root.querySelectorAll<HTMLElement>(".leaf-mermaid[data-mermaid]");
-        for (const el of nodes) {
+        try {
+          const mermaidMod = await import("mermaid");
           if (isStale()) return;
-          const source = el.getAttribute("data-mermaid") ?? "";
-          const id = `leafmd-mermaid-${++mermaidCounter}`;
-          try {
-            const { svg } = await mermaid.render(id, source);
+          const mermaid = mermaidMod.default;
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            theme: theme === "dark" ? "dark" : "neutral",
+            fontFamily:
+              '"Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI", sans-serif',
+          });
+
+          for (const el of nodes) {
             if (isStale()) return;
-            el.innerHTML = svg;
-            el.classList.add("leaf-mermaid-rendered");
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            // Clean up any stray error container Mermaid may inject into body
-            document.getElementById(`d${id}`)?.remove();
-            renderInlineError(el, "Mermaid 图表语法错误", msg, source);
+            const sourceCode = el.querySelector<HTMLElement>(".leaf-mermaid-source code");
+            if (!sourceCode) continue;
+            const source = (sourceCode.textContent ?? "").trim();
+            if (!source) continue;
+
+            const id = `leafmd-mermaid-${++mermaidCounter}`;
+            try {
+              const { svg } = await mermaid.render(id, source);
+              if (isStale()) return;
+              el.innerHTML = svg;
+              el.classList.add("leaf-mermaid-rendered");
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              document.getElementById(`d${id}`)?.remove();
+              renderInlineError(el, "Mermaid 图表语法错误", msg, source);
+            }
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          for (const el of nodes) {
+            const raw = el.querySelector("code")?.textContent ?? "";
+            renderInlineError(el, "Mermaid 模块加载失败", msg, raw);
           }
         }
       })()
