@@ -16,6 +16,9 @@ src-tauri/gen/
 coverage/
 .vitest/
 
+# Local Planning Docs
+docs/plans/
+
 # Environment & Secrets
 .env
 .env.*
