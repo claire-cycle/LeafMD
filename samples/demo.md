@@ -1,14 +1,14 @@
-# LeafMD 功能验收示例文档
+# MicaMD 功能验收示例文档
 
-这是一份用于验证 **LeafMD** 各项渲染与编辑能力的示例文档。
+这是一份用于验证 **MicaMD** 各项渲染与编辑能力的示例文档。
 
 ## 1. 本地相对路径图片
 
-![LeafMD 本地相对路径图示](./assets/leaf-preview.svg)
+![MicaMD 本地相对路径图示](./assets/mica-preview.svg)
 
 ## 2. GFM 表格与任务清单
 
-| 维度 | LeafMD | 传统 Electron 编辑器 |
+| 维度 | MicaMD | 传统 Electron 编辑器 |
 | --- | --- | --- |
 | 渲染引擎 | 系统原生 WebView | 内置 Chromium |
 | 阅读模式编辑器开销 | 零加载（按需懒加载） | 启动即全量加载 |
@@ -43,7 +43,7 @@ flowchart TD
 ## 5. 代码块语法高亮与复制
 
 ```rust
-pub fn hello_leafmd(name: &str) -> String {
-    format!("Welcome to LeafMD, {}!", name)
+pub fn hello_micamd(name: &str) -> String {
+    format!("Welcome to MicaMD, {}!", name)
 }
 ```

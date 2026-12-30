@@ -123,7 +123,7 @@ fn atomic_write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("file");
-    let tmp_path = parent.join(format!(".{}.leafmd-tmp-{}-{}", file_name, pid, nonce));
+    let tmp_path = parent.join(format!(".{}.micamd-tmp-{}-{}", file_name, pid, nonce));
 
     let write_result = (|| -> std::io::Result<()> {
         let mut file = fs::File::create(&tmp_path)?;
@@ -376,7 +376,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("leafmd-test-{}-{}", label, nanos));
+        let dir = std::env::temp_dir().join(format!("micamd-test-{}-{}", label, nanos));
         fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -457,7 +457,7 @@ mod tests {
         fs::write(&file, "# hi").unwrap();
 
         let args = vec![
-            "leafmd.exe".to_string(),
+            "micamd.exe".to_string(),
             "--flag".to_string(),
             "sample.md".to_string(),
             "missing.md".to_string(),

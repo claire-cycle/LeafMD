@@ -20,8 +20,8 @@
   .editor-pane,
   .split-resizer,
   .statusbar,
-  .leaf-copy-btn,
-  .leaf-lightbox,
+  .mica-copy-btn,
+  .mica-lightbox,
   .toast-container {
     display: none !important;
   }
@@ -41,8 +41,8 @@
   pre,
   blockquote,
   table,
-  .leaf-mermaid,
-  .leaf-math-block {
+  .mica-mermaid,
+  .mica-math-block {
     break-inside: avoid;
     page-break-inside: avoid;
   }
@@ -55,7 +55,7 @@
     page-break-after: avoid;
   }
 
-  .leaf-code-block pre {
+  .mica-code-block pre {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
     white-space: pre-wrap;

@@ -89,7 +89,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
             if !files.is_empty() {
-                let _ = app.emit("leafmd://open-files", files);
+                let _ = app.emit("micamd://open-files", files);
             }
         }))
         .manage(StartupFiles(Mutex::new(initial_files)))
@@ -105,5 +105,5 @@ pub fn run() {
             set_native_window_theme
         ])
         .run(tauri::generate_context!())
-        .expect("error while running LeafMD");
+        .expect("error while running MicaMD");
 }

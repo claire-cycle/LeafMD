@@ -208,7 +208,7 @@ export async function setWindowTheme(theme: "light" | "dark"): Promise<void> {
 
 export async function listenOpenFiles(handler: (paths: string[]) => void): Promise<() => void> {
   if (!isTauriRuntime()) return () => {};
-  return listen<string[]>("leafmd://open-files", (event) => {
+  return listen<string[]>("micamd://open-files", (event) => {
     if (Array.isArray(event.payload) && event.payload.length > 0) {
       handler(event.payload);
     }

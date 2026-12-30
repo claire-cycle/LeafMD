@@ -7,7 +7,7 @@
   --bg-editor: #fbfaf7;
   --bg-subtle: #eee9df;
   --bg-hover: rgba(28, 27, 24, 0.055);
-  --bg-active: rgba(31, 111, 80, 0.11);
+  --bg-active: rgba(26, 102, 115, 0.11);
 
   --text-primary: #1c1b18;
   --text-secondary: #5c574f;
@@ -16,14 +16,14 @@
   --border-subtle: #e6e0d5;
   --border-strong: #d5cdbf;
 
-  --accent: #1f6f50;
-  --accent-hover: #18583f;
-  --accent-soft: rgba(31, 111, 80, 0.12);
+  --accent: #1a6673;
+  --accent-hover: #14515c;
+  --accent-soft: rgba(26, 102, 115, 0.12);
   --danger: #b83b3b;
   --danger-bg: rgba(184, 59, 59, 0.08);
 
   --code-bg: #f1ede4;
-  --editor-active-line: rgba(31, 111, 80, 0.045);
+  --editor-active-line: rgba(26, 102, 115, 0.045);
 
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(92, 87, 79, 0.28);
@@ -49,7 +49,7 @@
   --bg-editor: #171916;
   --bg-subtle: #252823;
   --bg-hover: rgba(234, 231, 223, 0.07);
-  --bg-active: rgba(79, 184, 138, 0.15);
+  --bg-active: rgba(90, 194, 204, 0.15);
 
   --text-primary: #eae7df;
   --text-secondary: #a4a096;
@@ -58,14 +58,14 @@
   --border-subtle: #2a2d28;
   --border-strong: #393d36;
 
-  --accent: #4fb88a;
-  --accent-hover: #64ca9d;
-  --accent-soft: rgba(79, 184, 138, 0.16);
+  --accent: #5ac2cc;
+  --accent-hover: #72d0d9;
+  --accent-soft: rgba(90, 194, 204, 0.16);
   --danger: #e26d6d;
   --danger-bg: rgba(226, 109, 109, 0.12);
 
   --code-bg: #20231e;
-  --editor-active-line: rgba(79, 184, 138, 0.06);
+  --editor-active-line: rgba(90, 194, 204, 0.06);
 
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(164, 160, 150, 0.26);

@@ -102,7 +102,7 @@ interface TabEditorCache {
   scrollTop: number;
 }
 
-export class LeafCodeEditor {
+export class MicaCodeEditor {
   private view: EditorView;
   private themeCompartment = new Compartment();
   private suppressChange = false;

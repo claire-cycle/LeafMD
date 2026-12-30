@@ -8,15 +8,15 @@ describe("UI Components & Edge Cases", () => {
     const pCancel = showUnsavedConfirmModal("test.md");
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(await pCancel).toBe("cancel");
-    expect(document.querySelector(".leaf-modal-backdrop")).toBeNull();
+    expect(document.querySelector(".mica-modal-backdrop")).toBeNull();
 
     const pDiscard = showUnsavedConfirmModal("test.md");
-    const discardBtn = document.querySelector<HTMLButtonElement>(".leaf-modal-btn.danger")!;
+    const discardBtn = document.querySelector<HTMLButtonElement>(".mica-modal-btn.danger")!;
     discardBtn.click();
     expect(await pDiscard).toBe("discard");
 
     const pSave = showUnsavedConfirmModal("test.md");
-    const saveBtn = document.querySelector<HTMLButtonElement>(".leaf-modal-btn.primary")!;
+    const saveBtn = document.querySelector<HTMLButtonElement>(".mica-modal-btn.primary")!;
     saveBtn.click();
     expect(await pSave).toBe("save");
   });

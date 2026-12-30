@@ -7,39 +7,39 @@ export type UnsavedChoice = "save" | "discard" | "cancel";
 export function showUnsavedConfirmModal(fileName: string): Promise<UnsavedChoice> {
   return new Promise((resolve) => {
     const backdrop = document.createElement("div");
-    backdrop.className = "leaf-modal-backdrop";
+    backdrop.className = "mica-modal-backdrop";
     backdrop.setAttribute("role", "dialog");
     backdrop.setAttribute("aria-modal", "true");
-    backdrop.setAttribute("aria-labelledby", "leaf-modal-title");
+    backdrop.setAttribute("aria-labelledby", "mica-modal-title");
 
     const card = document.createElement("div");
-    card.className = "leaf-modal-card";
+    card.className = "mica-modal-card";
 
     const title = document.createElement("h3");
-    title.id = "leaf-modal-title";
-    title.className = "leaf-modal-title";
+    title.id = "mica-modal-title";
+    title.className = "mica-modal-title";
     title.textContent = "保存更改？";
 
     const desc = document.createElement("p");
-    desc.className = "leaf-modal-desc";
+    desc.className = "mica-modal-desc";
     desc.textContent = `文档「${fileName}」有未保存的修改。如果不保存，这些更改将会丢失。`;
 
     const actions = document.createElement("div");
-    actions.className = "leaf-modal-actions";
+    actions.className = "mica-modal-actions";
 
     const cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
-    cancelBtn.className = "leaf-modal-btn";
+    cancelBtn.className = "mica-modal-btn";
     cancelBtn.textContent = "取消";
 
     const discardBtn = document.createElement("button");
     discardBtn.type = "button";
-    discardBtn.className = "leaf-modal-btn danger";
+    discardBtn.className = "mica-modal-btn danger";
     discardBtn.textContent = "不保存";
 
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
-    saveBtn.className = "leaf-modal-btn primary";
+    saveBtn.className = "mica-modal-btn primary";
     saveBtn.textContent = "保存";
 
     actions.appendChild(discardBtn);

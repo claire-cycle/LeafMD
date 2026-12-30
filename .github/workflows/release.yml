@@ -104,7 +104,7 @@ jobs:
               DRAFT_FLAG="--draft"
             fi
             gh release create "$TAG" \
-              --title "LeafMD $TAG" \
+              --title "MicaMD $TAG" \
               --generate-notes \
               $DRAFT_FLAG
           fi
@@ -175,7 +175,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.prepare-release.outputs.tag }}
-          releaseName: "LeafMD ${{ needs.prepare-release.outputs.tag }}"
+          releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
           releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
           prerelease: false
           args: ${{ matrix.args }}
@@ -187,7 +187,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare-release.outputs.tag }}
         run: |
-          $src = "src-tauri/target/release/leafmd.exe"
-          $portable = "LeafMD-$env:TAG-windows-x64-portable.exe"
+          $src = "src-tauri/target/release/micamd.exe"
+          $portable = "MicaMD-$env:TAG-windows-x64-portable.exe"
           Copy-Item $src $portable -Force
           gh release upload $env:TAG $portable --clobber

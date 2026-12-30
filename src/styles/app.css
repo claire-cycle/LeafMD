@@ -813,7 +813,7 @@ body {
 }
 
 /* Image Lightbox */
-.leaf-lightbox {
+.mica-lightbox {
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -828,14 +828,14 @@ body {
   cursor: zoom-out;
 }
 
-.leaf-lightbox-img {
+.mica-lightbox-img {
   max-width: 92vw;
   max-height: 84vh;
   border-radius: 8px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
 }
 
-.leaf-lightbox-caption {
+.mica-lightbox-caption {
   font-size: 13px;
   color: #e4e1d8;
 }
@@ -880,7 +880,7 @@ body {
 }
 
 /* 3-State Confirmation Modal */
-.leaf-modal-backdrop {
+.mica-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 250;
@@ -892,7 +892,7 @@ body {
   backdrop-filter: blur(4px);
 }
 
-.leaf-modal-card {
+.mica-modal-card {
   width: 100%;
   max-width: 400px;
   background: var(--bg-surface);
@@ -903,27 +903,27 @@ body {
   box-shadow: var(--shadow-md);
 }
 
-.leaf-modal-title {
+.mica-modal-title {
   margin: 0 0 8px;
   font-size: 16px;
   font-weight: 600;
 }
 
-.leaf-modal-desc {
+.mica-modal-desc {
   margin: 0 0 20px;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--text-secondary);
 }
 
-.leaf-modal-actions {
+.mica-modal-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.leaf-modal-btn {
+.mica-modal-btn {
   border: 1px solid var(--border-strong);
   background: var(--bg-canvas);
   color: var(--text-primary);
@@ -936,28 +936,28 @@ body {
   transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.leaf-modal-btn:hover {
+.mica-modal-btn:hover {
   background: var(--bg-hover);
 }
 
-.leaf-modal-btn.danger {
+.mica-modal-btn.danger {
   margin-right: auto;
   color: var(--danger);
   border-color: var(--border-subtle);
 }
 
-.leaf-modal-btn.danger:hover {
+.mica-modal-btn.danger:hover {
   background: var(--danger-bg);
   border-color: var(--danger);
 }
 
-.leaf-modal-btn.primary {
+.mica-modal-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: #ffffff;
 }
 
-.leaf-modal-btn.primary:hover {
+.mica-modal-btn.primary:hover {
   background: var(--accent-hover);
 }
 
@@ -971,7 +971,7 @@ body {
   justify-content: center;
   border-radius: 14px;
   border: 2px dashed var(--accent);
-  background: rgba(31, 111, 80, 0.12);
+  background: rgba(26, 102, 115, 0.12);
   backdrop-filter: blur(4px);
   pointer-events: none;
 }

@@ -16,7 +16,7 @@ export interface AppSettings {
   lastFolder: string | null;
 }
 
-const STORAGE_KEY = "leafmd.settings.v1";
+const STORAGE_KEY = "micamd.settings.v1";
 const MAX_RECENT = 10;
 
 const DEFAULT_SETTINGS: AppSettings = {

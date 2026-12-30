@@ -20,7 +20,7 @@ const STANDALONE_CSS = `
   --text: #1c1b18;
   --muted: #66615a;
   --border: #e5dfd5;
-  --accent: #1f6f50;
+  --accent: #1a6673;
   --code-bg: #f2eee6;
 }
 :root[data-theme="dark"] {
@@ -29,7 +29,7 @@ const STANDALONE_CSS = `
   --text: #eae7df;
   --muted: #98948b;
   --border: #2c2f29;
-  --accent: #4fb88a;
+  --accent: #5ac2cc;
   --code-bg: #222520;
 }
 * { box-sizing: border-box; }
@@ -41,7 +41,7 @@ body {
   font-family: "Segoe UI Variable Text", "PingFang SC", "Microsoft YaHei UI", -apple-system, sans-serif;
   line-height: 1.78;
 }
-article.leaf-export-doc {
+article.mica-export-doc {
   max-width: 800px;
   margin: 0 auto;
 }
@@ -73,8 +73,8 @@ pre {
   border: 1px solid var(--border);
 }
 pre code { background: transparent; padding: 0; }
-.leaf-copy-btn { display: none; }
-.leaf-code-header {
+.mica-copy-btn { display: none; }
+.mica-code-header {
   font-size: 12px;
   color: var(--muted);
   margin-bottom: -8px;
@@ -85,13 +85,13 @@ th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
 th { background: var(--code-bg); }
 img { max-width: 100%; border-radius: 6px; }
 hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
-.leaf-mermaid { text-align: center; margin: 1.5em 0; }
-.leaf-mermaid svg { max-width: 100%; height: auto; }
-.leaf-math-block { overflow-x: auto; text-align: center; margin: 1.2em 0; }
+.mica-mermaid { text-align: center; margin: 1.5em 0; }
+.mica-mermaid svg { max-width: 100%; height: auto; }
+.mica-math-block { overflow-x: auto; text-align: center; margin: 1.2em 0; }
 `;
 
 export function buildStandaloneHtml(options: ExportHtmlOptions): string {
-  const safeTitle = escapeHtmlText(options.title || "LeafMD Document");
+  const safeTitle = escapeHtmlText(options.title || "MicaMD Document");
   const katexStyleTag = options.katexCss
     ? `<style data-katex="true">${options.katexCss}</style>`
     : "";
@@ -106,7 +106,7 @@ export function buildStandaloneHtml(options: ExportHtmlOptions): string {
   ${katexStyleTag}
 </head>
 <body>
-  <article class="leaf-export-doc">
+  <article class="mica-export-doc">
 ${options.bodyHtml}
   </article>
 </body>

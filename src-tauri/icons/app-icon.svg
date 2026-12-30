@@ -1,6 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#1F6F50"/>
-  <rect x="28" y="28" width="456" height="456" rx="90" stroke="#FAF8F4" stroke-opacity="0.16" stroke-width="6"/>
-  <path d="M128 384C128 214 226 116 392 116C392 282 294 384 138 384" stroke="#FAF8F4" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M128 384L296 216" stroke="#A8E6C7" stroke-width="26" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="micaBg" x1="48" y1="36" x2="464" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E6C7A"/>
+      <stop offset="100%" stop-color="#134552"/>
+    </linearGradient>
+    <linearGradient id="micaFront" x1="146" y1="108" x2="368" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#EDF4F5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#micaBg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="5"/>
+  <!-- Back translucent mica sheet -->
+  <rect x="116" y="130" width="232" height="278" rx="28" transform="rotate(-8 232 269)" fill="#A6DCE2" fill-opacity="0.34" stroke="#CBECEF" stroke-opacity="0.45" stroke-width="4"/>
+  <!-- Front folded crystalline mica sheet -->
+  <path d="M174 104H310L382 176V380C382 395.464 369.464 408 354 408H174C158.536 408 146 395.464 146 380V132C146 116.536 158.536 104 174 104Z" fill="url(#micaFront)"/>
+  <!-- Folded corner facet -->
+  <path d="M310 104V156C310 167.046 318.954 176 330 176H382L310 104Z" fill="#9BD2D9"/>
+  <!-- Minimalist geometric M + reading lines -->
+  <path d="M192 288V196L234 246L276 196V288" stroke="#185B68" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M312 222V288M312 288L290 264M312 288L334 264" stroke="#2D8B99" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="192" y="330" width="144" height="18" rx="9" fill="#185B68" fill-opacity="0.24"/>
 </svg>

@@ -5,15 +5,15 @@ export class ImageLightbox {
 
   constructor() {
     this.overlay = document.createElement("div");
-    this.overlay.className = "leaf-lightbox hidden";
+    this.overlay.className = "mica-lightbox hidden";
     this.overlay.setAttribute("role", "dialog");
     this.overlay.setAttribute("aria-modal", "true");
 
     this.img = document.createElement("img");
-    this.img.className = "leaf-lightbox-img";
+    this.img.className = "mica-lightbox-img";
 
     this.caption = document.createElement("div");
-    this.caption.className = "leaf-lightbox-caption";
+    this.caption.className = "mica-lightbox-caption";
 
     this.overlay.appendChild(this.img);
     this.overlay.appendChild(this.caption);

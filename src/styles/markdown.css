@@ -76,12 +76,12 @@
   margin: 0.3em 0;
 }
 
-.markdown-body li.leaf-task-item {
+.markdown-body li.mica-task-item {
   list-style: none;
   margin-left: -1.4em;
 }
 
-.markdown-body .leaf-task-checkbox {
+.markdown-body .mica-task-checkbox {
   accent-color: var(--accent);
   vertical-align: middle;
   margin-right: 6px;
@@ -118,7 +118,7 @@
 }
 
 /* Fenced Code Block */
-.markdown-body .leaf-code-block {
+.markdown-body .mica-code-block {
   margin: 1.35em 0;
   border-radius: 10px;
   overflow: hidden;
@@ -126,7 +126,7 @@
   background: var(--code-bg);
 }
 
-.markdown-body .leaf-code-header {
+.markdown-body .mica-code-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -135,7 +135,7 @@
   background: rgba(127, 127, 127, 0.045);
 }
 
-.markdown-body .leaf-code-lang {
+.markdown-body .mica-code-lang {
   font-family: var(--font-mono);
   font-size: 11px;
   text-transform: uppercase;
@@ -143,7 +143,7 @@
   color: var(--text-faint);
 }
 
-.markdown-body .leaf-copy-btn {
+.markdown-body .mica-copy-btn {
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-secondary);
@@ -155,7 +155,7 @@
   transition: color 120ms ease, border-color 120ms ease;
 }
 
-.markdown-body .leaf-copy-btn:hover {
+.markdown-body .mica-copy-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -212,7 +212,7 @@
   margin: 1.2em auto;
 }
 
-.markdown-body .leaf-broken-img {
+.markdown-body .mica-broken-img {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -234,14 +234,14 @@
 }
 
 /* Math & Mermaid */
-.markdown-body .leaf-math-block {
+.markdown-body .mica-math-block {
   margin: 1.3em 0;
   padding: 8px 4px;
   overflow-x: auto;
   text-align: center;
 }
 
-.markdown-body .leaf-mermaid {
+.markdown-body .mica-mermaid {
   margin: 1.5em 0;
   padding: 16px;
   border-radius: 10px;
@@ -251,12 +251,12 @@
   overflow-x: auto;
 }
 
-.markdown-body .leaf-mermaid svg {
+.markdown-body .mica-mermaid svg {
   max-width: 100%;
   height: auto;
 }
 
-.markdown-body .leaf-render-error {
+.markdown-body .mica-render-error {
   margin: 1em 0;
   padding: 10px 14px;
   border-radius: 8px;
@@ -265,14 +265,14 @@
   text-align: left;
 }
 
-.markdown-body .leaf-render-error-title {
+.markdown-body .mica-render-error-title {
   font-size: 12px;
   font-weight: 600;
   color: var(--danger);
   margin-bottom: 6px;
 }
 
-.markdown-body .leaf-render-error pre {
+.markdown-body .mica-render-error pre {
   padding: 8px 10px;
   background: var(--code-bg);
   border-radius: 6px;
@@ -282,12 +282,12 @@
 .hljs { color: var(--text-primary); }
 .hljs-comment, .hljs-quote { color: #847e72; font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-type { color: #8e3b5c; font-weight: 500; }
-.hljs-string, .hljs-attr, .hljs-symbol { color: #1f6f50; }
+.hljs-string, .hljs-attr, .hljs-symbol { color: #1a6673; }
 .hljs-number, .hljs-literal, .hljs-variable { color: #a6571f; }
 .hljs-title, .hljs-section, .hljs-function { color: #2b598a; }
 .hljs-built_in, .hljs-class .hljs-title { color: #7a541d; }
 .hljs-deletion { color: #b83b3b; background: rgba(184, 59, 59, 0.1); }
-.hljs-addition { color: #1f6f50; background: rgba(31, 111, 80, 0.1); }
+.hljs-addition { color: #1a6673; background: rgba(31, 111, 80, 0.1); }
 
 /* Harmonized Highlight.js Syntax Colors (Obsidian Ink Dark) */
 :root[data-theme="dark"] .hljs-comment,

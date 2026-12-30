@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="220" viewBox="0 0 640 220" fill="none">
+  <rect width="640" height="220" rx="14" fill="#F1F4F4"/>
+  <rect x="14" y="14" width="612" height="192" rx="10" fill="#FFFFFF" stroke="#DCE5E6" stroke-width="2"/>
+  <rect x="44" y="54" width="112" height="112" rx="24" fill="#195E6C"/>
+  <rect x="68" y="82" width="52" height="62" rx="8" transform="rotate(-8 94 113)" fill="#A6DCE2" fill-opacity="0.38"/>
+  <path d="M84 74H118L134 90V140C134 144.418 130.418 148 126 148H84C79.5817 148 76 144.418 76 140V82C76 77.5817 79.5817 74 84 74Z" fill="#FAFDFD"/>
+  <path d="M118 74V86C118 88.2091 119.791 90 122 90H134L118 74Z" fill="#9BD2D9"/>
+  <path d="M89 124V100L102 114L115 100V124" stroke="#185B68" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="184" y="102" fill="#1C1B18" font-family="Georgia, serif" font-size="34" font-weight="700">MicaMD</text>
+  <text x="184" y="138" fill="#5C574F" font-family="Segoe UI, sans-serif" font-size="16">Local Relative Image Rendering · Ready</text>
+</svg>

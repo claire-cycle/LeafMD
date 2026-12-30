@@ -24,13 +24,15 @@ export function renderWelcomeView(
       <div class="welcome-brand">
         <div class="welcome-emblem" aria-hidden="true">
           <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <path d="M5 22C5 12 12 5 23 5C23 16 16 23 6 23" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M5 23L16 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <rect x="4" y="6" width="14" height="17" rx="3" transform="rotate(-8 11 14.5)" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+            <path d="M10 4.5H18.5L23.5 9.5V22C23.5 23.1 22.6 24 21.5 24H10C8.9 24 8 23.1 8 22V6.5C8 5.4 8.9 4.5 10 4.5Z" fill="var(--bg-surface)" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M18.5 4.5V8.5C18.5 9.05 18.95 9.5 19.5 9.5H23.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M11.5 18.5V12.5L14.5 16L17.5 12.5V18.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
         <div>
-          <h1 class="welcome-title">LeafMD</h1>
-          <p class="welcome-subtitle">轻如一叶 · 秒开阅读 · 随时编辑</p>
+          <h1 class="welcome-title">MicaMD</h1>
+          <p class="welcome-subtitle">薄如云母 · 秒开阅读 · 随时编辑</p>
         </div>
       </div>
 

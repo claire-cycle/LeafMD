@@ -1,21 +1,21 @@
-# LeafMD（轻叶 Markdown）
+# MicaMD（云母 Markdown）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-1f6f50.svg)](./LICENSE)
-[![CI](https://github.com/claire-cycle/LeafMD/actions/workflows/ci.yml/badge.svg)](https://github.com/claire-cycle/LeafMD/actions/workflows/ci.yml)
+[![CI](https://github.com/claire-cycle/MicaMD/actions/workflows/ci.yml/badge.svg)](https://github.com/claire-cycle/MicaMD/actions/workflows/ci.yml)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB.svg)](https://v2.tauri.app/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-5c574f.svg)](#跨平台构建)
 
-> **轻如一叶 · 秒开阅读 · 随时编辑**
+> **薄如云母 · 秒开阅读 · 随时编辑**
 > 一款面向日常文档查看与轻量编辑的超轻量跨平台 Markdown 桌面软件。
 
-代码编辑器启动太慢、Electron 应用动辄几百兆，而很多超轻量 Markdown 阅读器不支持免费编辑。**LeafMD** 基于 **Tauri v2 + 系统原生 WebView + 极简无框架 TypeScript + 按需懒加载 CodeMirror 6**，在保持双击秒开与极小体积的同时，提供完整的阅读、分屏编辑、公式/流程图渲染与离线导出能力。
+代码编辑器启动太慢、Electron 应用动辄几百兆，而很多超轻量 Markdown 阅读器不支持免费编辑。**MicaMD** 基于 **Tauri v2 + 系统原生 WebView + 极简无框架 TypeScript + 按需懒加载 CodeMirror 6**，在保持双击秒开与极小体积的同时，提供完整的阅读、分屏编辑、公式/流程图渲染与离线导出能力。
 
 ---
 
-## 为什么选择 LeafMD？
+## 为什么选择 MicaMD？
 
-| 指标 | LeafMD（实测） |
+| 指标 | MicaMD（实测） |
 | --- | --- |
 | Windows 单文件便携版体积 | **~5.5 MB**（已内置全部离线前端资源、KaTeX 字体、Mermaid、highlight.js 与 CodeMirror 6） |
 | 首屏冷启动核心 JS | **~70 KB (gzip)**（纯阅读模式零编辑器开销） |
@@ -109,7 +109,7 @@ npx tauri build
 # 仅编译独立便携可执行文件（跳过安装器打包）
 npx tauri build --no-bundle
 ```
-Windows 便携版输出路径：`src-tauri/target/release/leafmd.exe`。
+Windows 便携版输出路径：`src-tauri/target/release/micamd.exe`。
 
 ### 自动构建三端 Release 安装包（GitHub Actions）
 仓库已内置 [CI](.github/workflows/ci.yml) 与 [Release](.github/workflows/release.yml) 工作流：
@@ -119,14 +119,14 @@ Windows 便携版输出路径：`src-tauri/target/release/leafmd.exe`。
   - **Linux x64**：`.AppImage`、`.deb`、`.rpm`
 
 ### 设为 Windows 默认 `.md` 打开方式（免管理员权限）
-项目内置了用户级注册表关联脚本 [scripts/associate-md.ps1](./scripts/associate-md.ps1)，可将 `.md` / `.markdown` / `.mdown` / `.mkd` 关联到 LeafMD：
+项目内置了用户级注册表关联脚本 [scripts/associate-md.ps1](./scripts/associate-md.ps1)，可将 `.md` / `.markdown` / `.mdown` / `.mkd` 关联到 MicaMD：
 
 ```powershell
 # 使用默认构建路径
 powershell -ExecutionPolicy Bypass -File .\scripts\associate-md.ps1
 
-# 或指定你复制存放 leafmd.exe 的自定义路径
-powershell -ExecutionPolicy Bypass -File .\scripts\associate-md.ps1 -ExePath "D:\Tools\LeafMD\leafmd.exe"
+# 或指定你复制存放 micamd.exe 的自定义路径
+powershell -ExecutionPolicy Bypass -File .\scripts\associate-md.ps1 -ExePath "D:\Tools\MicaMD\micamd.exe"
 ```
 
 ---
@@ -149,7 +149,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 ## 项目结构
 
 ```text
-leafmd/
+micamd/
 ├── src/                        # 前端源码（Vite + TypeScript）
 │   ├── bridge/tauriBridge.ts   # Tauri IPC、原生对话框、图片路径解析与事件监听
 │   ├── core/
@@ -176,7 +176,7 @@ leafmd/
 
 ## 参与贡献
 
-欢迎通过 Issue 反馈问题或提交 Pull Request 共同完善 LeafMD：
+欢迎通过 Issue 反馈问题或提交 Pull Request 共同完善 MicaMD：
 1. Fork 本仓库并创建特性分支（`git checkout -b feat/your-feature`）
 2. 提交变更前请确保 `npm test`、`npm run typecheck` 和 `cargo test --manifest-path src-tauri/Cargo.toml` 全部通过
 3. 发起 Pull Request 并简述修改动机与验证方式

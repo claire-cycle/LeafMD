@@ -69,7 +69,7 @@ export function isLocalFilesystemImageUrl(url: string): boolean {
  */
 function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
   // Block math: $$ ... $$
-  md.block.ruler.after("blockquote", "leaf_math_block", (state, startLine, endLine, silent) => {
+  md.block.ruler.after("blockquote", "mica_math_block", (state, startLine, endLine, silent) => {
     const startPos = state.bMarks[startLine] + state.tShift[startLine];
     const maxPos = state.eMarks[startLine];
 
@@ -81,7 +81,7 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
       const content = firstLineRest.slice(0, -2).trim();
       if (!content) return false;
       if (silent) return true;
-      const token = state.push("leaf_math_block", "div", 0);
+      const token = state.push("mica_math_block", "div", 0);
       token.block = true;
       token.content = content;
       token.map = [startLine, startLine + 1];
@@ -116,7 +116,7 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
     const beforeClose = lastLineText.slice(0, -2).trim();
     if (beforeClose) lines.push(beforeClose);
 
-    const token = state.push("leaf_math_block", "div", 0);
+    const token = state.push("mica_math_block", "div", 0);
     token.block = true;
     token.content = lines.join("\n").trim();
     token.map = [startLine, nextLine + 1];
@@ -125,7 +125,7 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
   });
 
   // Inline math: $...$
-  md.inline.ruler.after("escape", "leaf_math_inline", (state, silent) => {
+  md.inline.ruler.after("escape", "mica_math_inline", (state, silent) => {
     const start = state.pos;
     if (state.src.charCodeAt(start) !== 0x24 /* $ */) return false;
     if (state.src.charCodeAt(start + 1) === 0x24) return false;
@@ -154,7 +154,7 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
         if (!expr) return false;
 
         if (!silent) {
-          const token = state.push("leaf_math_inline", "span", 0);
+          const token = state.push("mica_math_inline", "span", 0);
           token.content = expr;
         }
         state.pos = pos + 1;
@@ -165,16 +165,16 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
     return false;
   });
 
-  md.renderer.rules.leaf_math_block = (tokens, idx) => {
+  md.renderer.rules.mica_math_block = (tokens, idx) => {
     onMathFound();
     const expr = tokens[idx].content;
-    return `<div class="leaf-math-block"><code class="leaf-math-source">${escapeHtml(expr)}</code></div>\n`;
+    return `<div class="mica-math-block"><code class="mica-math-source">${escapeHtml(expr)}</code></div>\n`;
   };
 
-  md.renderer.rules.leaf_math_inline = (tokens, idx) => {
+  md.renderer.rules.mica_math_inline = (tokens, idx) => {
     onMathFound();
     const expr = tokens[idx].content;
-    return `<span class="leaf-math-inline"><code class="leaf-math-source">${escapeHtml(expr)}</code></span>`;
+    return `<span class="mica-math-inline"><code class="mica-math-source">${escapeHtml(expr)}</code></span>`;
   };
 }
 
@@ -182,7 +182,7 @@ function mathPlugin(md: MarkdownIt, onMathFound: () => void): void {
  * Lightweight GFM task-list plugin (`- [ ]` / `- [x]`)
  */
 function taskListPlugin(md: MarkdownIt): void {
-  md.core.ruler.after("inline", "leaf_task_lists", (state) => {
+  md.core.ruler.after("inline", "mica_task_lists", (state) => {
     const tokens = state.tokens;
     for (let i = 2; i < tokens.length; i++) {
       if (
@@ -204,10 +204,10 @@ function taskListPlugin(md: MarkdownIt): void {
         inlineToken.content = inlineToken.content.slice(match[0].length);
 
         const checkboxToken = new state.Token("html_inline", "", 0);
-        checkboxToken.content = `<input class="leaf-task-checkbox" type="checkbox" disabled${checked ? " checked" : ""} /> `;
+        checkboxToken.content = `<input class="mica-task-checkbox" type="checkbox" disabled${checked ? " checked" : ""} /> `;
         children.unshift(checkboxToken);
 
-        tokens[i - 2].attrJoin("class", "leaf-task-item");
+        tokens[i - 2].attrJoin("class", "mica-task-item");
       }
     }
   });
@@ -233,7 +233,7 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
   taskListPlugin(md);
 
   // Heading IDs + TOC extraction (with 1-based source line numbers for Edit-mode jumping)
-  md.core.ruler.after("leaf_task_lists", "leaf_toc", (state) => {
+  md.core.ruler.after("mica_task_lists", "mica_toc", (state) => {
     const tokens = state.tokens;
     for (let i = 0; i < tokens.length; i++) {
       if (tokens[i].type === "heading_open") {
@@ -262,17 +262,17 @@ export function renderMarkdown(source: string, options: RenderOptions = {}): Ren
 
     if (lang === "mermaid") {
       hasMermaid = true;
-      return `<div class="leaf-mermaid"><pre class="leaf-mermaid-source"><code>${escapeHtml(code)}</code></pre></div>\n`;
+      return `<div class="mica-mermaid"><pre class="mica-mermaid-source"><code>${escapeHtml(code)}</code></pre></div>\n`;
     }
 
     hasCodeBlocks = true;
     const displayLang = lang || "text";
     const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : "";
     return (
-      `<div class="leaf-code-block">` +
-      `<div class="leaf-code-header">` +
-      `<span class="leaf-code-lang">${escapeHtml(displayLang)}</span>` +
-      `<button class="leaf-copy-btn" type="button" data-copy-code="true">复制</button>` +
+      `<div class="mica-code-block">` +
+      `<div class="mica-code-header">` +
+      `<span class="mica-code-lang">${escapeHtml(displayLang)}</span>` +
+      `<button class="mica-copy-btn" type="button" data-copy-code="true">复制</button>` +
       `</div>` +
       `<pre><code${langClass}>${escapeHtml(code)}</code></pre>` +
       `</div>\n`

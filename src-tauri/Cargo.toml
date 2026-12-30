@@ -1,13 +1,13 @@
 [package]
-name = "leafmd"
+name = "micamd"
 version = "0.1.0"
 license = "MIT"
 description = "Ultra-lightweight cross-platform Markdown reader and editor"
-authors = ["LeafMD"]
+authors = ["MicaMD"]
 edition = "2021"
 
 [lib]
-name = "leafmd_lib"
+name = "micamd_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

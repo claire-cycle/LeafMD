@@ -19,9 +19,9 @@ async function ensureKatexLoaded(): Promise<typeof import("katex")> {
 
   if (cssMod && typeof document !== "undefined") {
     cachedKatexCss = cssMod.default;
-    if (!document.getElementById("leafmd-katex-style")) {
+    if (!document.getElementById("micamd-katex-style")) {
       const style = document.createElement("style");
-      style.id = "leafmd-katex-style";
+      style.id = "micamd-katex-style";
       style.textContent = cachedKatexCss;
       document.head.appendChild(style);
     }
@@ -32,10 +32,10 @@ async function ensureKatexLoaded(): Promise<typeof import("katex")> {
 
 function renderInlineError(container: HTMLElement, title: string, detail: string, rawSource: string): void {
   container.innerHTML = "";
-  container.classList.add("leaf-render-error");
+  container.classList.add("mica-render-error");
 
   const header = document.createElement("div");
-  header.className = "leaf-render-error-title";
+  header.className = "mica-render-error-title";
   header.textContent = `${title}: ${detail}`;
 
   const pre = document.createElement("pre");
@@ -62,7 +62,7 @@ export async function enhanceRenderedContent(
           const hljsMod = await import("highlight.js/lib/common");
           if (isStale()) return;
           const hljs = hljsMod.default;
-          const codeNodes = root.querySelectorAll<HTMLElement>(".leaf-code-block pre code");
+          const codeNodes = root.querySelectorAll<HTMLElement>(".mica-code-block pre code");
           for (const block of codeNodes) {
             if (block.dataset.highlighted === "yes") continue;
             try {
@@ -85,12 +85,12 @@ export async function enhanceRenderedContent(
           const katexMod = await ensureKatexLoaded();
           if (isStale()) return;
           const katex = katexMod.default;
-          const nodes = root.querySelectorAll<HTMLElement>(".leaf-math-block, .leaf-math-inline");
+          const nodes = root.querySelectorAll<HTMLElement>(".mica-math-block, .mica-math-inline");
           for (const el of nodes) {
-            const sourceEl = el.querySelector<HTMLElement>(".leaf-math-source");
+            const sourceEl = el.querySelector<HTMLElement>(".mica-math-source");
             if (!sourceEl) continue;
             const expr = sourceEl.textContent ?? "";
-            const displayMode = el.classList.contains("leaf-math-block");
+            const displayMode = el.classList.contains("mica-math-block");
             try {
               katex.render(expr, el, {
                 displayMode,
@@ -112,7 +112,7 @@ export async function enhanceRenderedContent(
   if (flags.hasMermaid) {
     tasks.push(
       (async () => {
-        const nodes = Array.from(root.querySelectorAll<HTMLElement>(".leaf-mermaid"));
+        const nodes = Array.from(root.querySelectorAll<HTMLElement>(".mica-mermaid"));
         if (nodes.length === 0) return;
 
         try {
@@ -129,17 +129,17 @@ export async function enhanceRenderedContent(
 
           for (const el of nodes) {
             if (isStale()) return;
-            const sourceCode = el.querySelector<HTMLElement>(".leaf-mermaid-source code");
+            const sourceCode = el.querySelector<HTMLElement>(".mica-mermaid-source code");
             if (!sourceCode) continue;
             const source = (sourceCode.textContent ?? "").trim();
             if (!source) continue;
 
-            const id = `leafmd-mermaid-${++mermaidCounter}`;
+            const id = `micamd-mermaid-${++mermaidCounter}`;
             try {
               const { svg } = await mermaid.render(id, source);
               if (isStale()) return;
               el.innerHTML = svg;
-              el.classList.add("leaf-mermaid-rendered");
+              el.classList.add("mica-mermaid-rendered");
             } catch (err) {
               const msg = err instanceof Error ? err.message : String(err);
               document.getElementById(`d${id}`)?.remove();

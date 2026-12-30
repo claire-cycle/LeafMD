@@ -59,12 +59,12 @@ describe("renderMarkdown", () => {
     expect(res.hasMath).toBe(true);
     expect(res.hasMermaid).toBe(true);
     expect(res.hasCodeBlocks).toBe(true);
-    expect(res.html).toContain('<code class="leaf-math-source">a_1 &lt; b_2 + c_3</code>');
-    expect(res.html).toContain('<code class="leaf-math-source">E = mc^2</code>');
+    expect(res.html).toContain('<code class="mica-math-source">a_1 &lt; b_2 + c_3</code>');
+    expect(res.html).toContain('<code class="mica-math-source">E = mc^2</code>');
     expect(res.html).toContain("普通价格 $5 到 $10");
-    expect(res.html).toContain('class="leaf-mermaid"');
+    expect(res.html).toContain('class="mica-mermaid"');
     expect(res.html).toContain("A --&gt; B");
-    expect(res.html).toContain("leaf-copy-btn");
+    expect(res.html).toContain("mica-copy-btn");
   });
 
   it("rewrites relative and Windows absolute image URLs while preserving remote URLs", () => {

@@ -15,7 +15,7 @@ import { renderWelcomeView } from "./ui/welcome";
 import { ImageLightbox } from "./ui/lightbox";
 import { showUnsavedConfirmModal } from "./ui/confirmModal";
 import { attachScrollSync } from "./editor/scrollSync";
-import type { LeafCodeEditor } from "./editor/codeEditor";
+import type { MicaCodeEditor } from "./editor/codeEditor";
 import {
   exportHtmlFile,
   getStartupFiles,
@@ -41,9 +41,9 @@ import {
   type FileTreeNode,
 } from "./bridge/tauriBridge";
 
-const SAMPLE_MARKDOWN = `# 欢迎使用 LeafMD（轻叶 Markdown）
+const SAMPLE_MARKDOWN = `# 欢迎使用 MicaMD（云母 Markdown）
 
-**LeafMD** 是一款主打**秒开阅读 + 无缝编辑**的超轻量跨平台 Markdown 工具。
+**MicaMD** 是一款主打**秒开阅读 + 无缝编辑**的超轻量跨平台 Markdown 工具。
 
 > 双击 \`.md\` 文件默认以纯净阅读模式打开，按下 \`Ctrl+E\` 即可切入编辑，按下 \`Ctrl+\\\` 即可开启左右分屏实时预览。
 
@@ -119,7 +119,7 @@ appRoot.innerHTML = `
   </div>
   <footer class="statusbar">
     <div class="statusbar-left">
-      <span id="status-path" class="statusbar-path">LeafMD</span>
+      <span id="status-path" class="statusbar-path">MicaMD</span>
     </div>
     <div class="statusbar-right">
       <span id="status-stats"></span>
@@ -128,7 +128,7 @@ appRoot.innerHTML = `
   </footer>
   <div id="toast-container" class="toast-container"></div>
   <div id="drop-overlay" class="drop-overlay hidden">
-    <div class="drop-overlay-pill">松开鼠标以在 LeafMD 中打开 Markdown 文件</div>
+    <div class="drop-overlay-pill">松开鼠标以在 MicaMD 中打开 Markdown 文件</div>
   </div>
 `;
 
@@ -153,8 +153,8 @@ let activeHeadingId: string | null = null;
 let folderRootNodes: FileTreeNode[] = [];
 const expandedDirs = new Map<string, FileTreeNode[]>();
 
-let codeEditor: LeafCodeEditor | null = null;
-let editorLoadingPromise: Promise<LeafCodeEditor> | null = null;
+let codeEditor: MicaCodeEditor | null = null;
+let editorLoadingPromise: Promise<MicaCodeEditor> | null = null;
 let detachScrollSync: (() => void) | null = null;
 let currentDisplayedTabId: string | null = null;
 let lastRenderedTabId: string | null = null;
@@ -182,12 +182,12 @@ function applyTheme(): void {
   codeEditor?.setTheme(resolved);
 }
 
-async function ensureEditorMounted(tab: DocumentTab): Promise<LeafCodeEditor> {
+async function ensureEditorMounted(tab: DocumentTab): Promise<MicaCodeEditor> {
   if (codeEditor) return codeEditor;
   if (editorLoadingPromise) return editorLoadingPromise;
 
-  editorLoadingPromise = import("./editor/codeEditor").then(({ LeafCodeEditor }) => {
-    const editor = new LeafCodeEditor(
+  editorLoadingPromise = import("./editor/codeEditor").then(({ MicaCodeEditor }) => {
+    const editor = new MicaCodeEditor(
       editorPane,
       tab.id,
       tab.content,
@@ -309,7 +309,7 @@ async function renderActivePreview(force: boolean): Promise<void> {
     img.addEventListener("error", () => {
       const original = img.getAttribute("data-original-src") ?? img.src;
       const badge = document.createElement("span");
-      badge.className = "leaf-broken-img";
+      badge.className = "mica-broken-img";
       badge.textContent = `图片加载失败: ${original}`;
       img.replaceWith(badge);
     });
@@ -334,10 +334,10 @@ async function renderActivePreview(force: boolean): Promise<void> {
 
 function updateStatusBar(tab: DocumentTab | null): void {
   if (!tab) {
-    statusPathEl.textContent = "LeafMD · 轻如一叶";
+    statusPathEl.textContent = "MicaMD · 薄如云母";
     statusStatsEl.textContent = "";
     statusModeEl.textContent = "";
-    void setWindowTitle("LeafMD");
+    void setWindowTitle("MicaMD");
     return;
   }
 
@@ -352,7 +352,7 @@ function updateStatusBar(tab: DocumentTab | null): void {
     edit: "编辑模式",
   };
   statusModeEl.textContent = modeLabels[tab.mode];
-  void setWindowTitle(`${tab.isDirty ? "● " : ""}${tab.name} — LeafMD`);
+  void setWindowTitle(`${tab.isDirty ? "● " : ""}${tab.name} — MicaMD`);
 }
 
 function renderSidebarUI(): void {
@@ -543,7 +543,7 @@ function openSampleDoc(): void {
   tabStore.openDocument({
     path: null,
     dir: null,
-    name: "LeafMD-快速上手.md",
+    name: "MicaMD-快速上手.md",
     content: SAMPLE_MARKDOWN,
     mode: "read",
   });
@@ -776,7 +776,7 @@ markdownBody.addEventListener("click", (e) => {
 
   const copyBtn = target.closest<HTMLButtonElement>("[data-copy-code]");
   if (copyBtn) {
-    const codeText = copyBtn.closest(".leaf-code-block")?.querySelector("pre code")?.textContent ?? "";
+    const codeText = copyBtn.closest(".mica-code-block")?.querySelector("pre code")?.textContent ?? "";
     void navigator.clipboard.writeText(codeText).then(() => {
       copyBtn.textContent = "已复制";
       window.setTimeout(() => {
