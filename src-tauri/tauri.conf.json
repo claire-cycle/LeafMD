@@ -47,7 +47,8 @@
         "ext": ["md", "markdown", "mdown", "mkd"],
         "name": "Markdown Document",
         "description": "Markdown document opened with LeafMD",
-        "role": "Editor"
+        "role": "Editor",
+        "mimeType": "text/markdown"
       }
     ]
   }

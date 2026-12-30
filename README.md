@@ -1,6 +1,7 @@
 # LeafMD（轻叶 Markdown）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-1f6f50.svg)](./LICENSE)
+[![CI](https://github.com/claire-cycle/LeafMD/actions/workflows/ci.yml/badge.svg)](https://github.com/claire-cycle/LeafMD/actions/workflows/ci.yml)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB.svg)](https://v2.tauri.app/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6.svg)](https://www.typescriptlang.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-5c574f.svg)](#跨平台构建)
@@ -109,6 +110,13 @@ npx tauri build
 npx tauri build --no-bundle
 ```
 Windows 便携版输出路径：`src-tauri/target/release/leafmd.exe`。
+
+### 自动构建三端 Release 安装包（GitHub Actions）
+仓库已内置 [CI](.github/workflows/ci.yml) 与 [Release](.github/workflows/release.yml) 工作流：
+- 推送任意 `v*` 标签（例如 `git tag v0.1.1 && git push origin v0.1.1`），或在 GitHub 仓库的 **Actions → Release → Run workflow** 中手动触发，即可自动完成测试并构建上传全平台安装包：
+  - **Windows x64**：NSIS 安装包（`-setup.exe`）、MSI 安装包、独立便携版（`-portable.exe`）
+  - **macOS**：Apple Silicon（`aarch64`）与 Intel（`x64`）`.dmg` 安装包
+  - **Linux x64**：`.AppImage`、`.deb`、`.rpm`
 
 ### 设为 Windows 默认 `.md` 打开方式（免管理员权限）
 项目内置了用户级注册表关联脚本 [scripts/associate-md.ps1](./scripts/associate-md.ps1)，可将 `.md` / `.markdown` / `.mdown` / `.mkd` 关联到 LeafMD：
