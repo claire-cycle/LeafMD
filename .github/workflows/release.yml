@@ -252,6 +252,9 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Disable Spotlight indexing to avoid hdiutil Resource busy on DMG bundling
+        run: sudo mdutil -a -i off || true
+
       - name: Build and upload macOS Apple Silicon (arm64)
         uses: tauri-apps/tauri-action@v1
         env:
@@ -261,7 +264,14 @@ jobs:
           releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
           releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
           prerelease: false
+          retryAttempts: 3
           args: "--target aarch64-apple-darwin"
+
+      - name: Ensure no lingering DMG mount before x64 bundle
+        run: |
+          for vol in /Volumes/MicaMD*; do
+            [ -e "$vol" ] && hdiutil detach -force "$vol" || true
+          done
 
       - name: Build and upload macOS Intel (x64)
         uses: tauri-apps/tauri-action@v1
@@ -272,4 +282,5 @@ jobs:
           releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
           releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
           prerelease: false
+          retryAttempts: 3
           args: "--target x86_64-apple-darwin"
