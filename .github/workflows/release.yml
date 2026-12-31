@@ -10,6 +10,16 @@ on:
         description: "Release tag (e.g. v0.1.0; defaults to v<package.json version>)"
         required: false
         default: ""
+      platform:
+        description: "Platforms to build"
+        type: choice
+        required: false
+        default: all
+        options:
+          - all
+          - macos
+          - windows
+          - linux
       draft:
         description: "Create as draft release"
         type: boolean
@@ -68,6 +78,7 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       is_draft: ${{ steps.meta.outputs.is_draft }}
+      platform: ${{ steps.meta.outputs.platform }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -89,6 +100,11 @@ jobs:
           else
             echo "is_draft=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.platform }}" ]; then
+            echo "platform=${{ inputs.platform }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "platform=all" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Ensure GitHub Release exists
         env:
@@ -109,38 +125,66 @@ jobs:
               $DRAFT_FLAG
           fi
 
-  build-and-upload:
-    name: Build (${{ matrix.label }})
+  build-windows:
+    name: Build (Windows x64)
     needs: prepare-release
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Windows x64
-            os: windows-latest
-            target: x86_64-pc-windows-msvc
-            args: ""
-          - label: macOS Apple Silicon (arm64)
-            os: macos-latest
-            target: aarch64-apple-darwin
-            args: "--target aarch64-apple-darwin"
-          - label: macOS Intel (x64)
-            os: macos-latest
-            target: x86_64-apple-darwin
-            args: "--target x86_64-apple-darwin"
-          - label: Linux x64
-            os: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-            args: ""
+    if: needs.prepare-release.outputs.platform == 'all' || needs.prepare-release.outputs.platform == 'windows'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    runs-on: ${{ matrix.os }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
 
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: x86_64-pc-windows-msvc
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build and upload Windows installers
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.prepare-release.outputs.tag }}
+          releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
+          releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
+          prerelease: false
+
+      - name: Upload Windows portable standalone exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare-release.outputs.tag }}
+        run: |
+          $src = "src-tauri/target/release/micamd.exe"
+          $portable = "MicaMD-$env:TAG-windows-x64-portable.exe"
+          Copy-Item $src $portable -Force
+          gh release upload $env:TAG $portable --clobber
+
+  build-linux:
+    name: Build (Linux x64)
+    needs: prepare-release
+    if: needs.prepare-release.outputs.platform == 'all' || needs.prepare-release.outputs.platform == 'linux'
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
       - name: Install Linux Tauri system dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -158,18 +202,18 @@ jobs:
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: x86_64-unknown-linux-gnu
 
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: "./src-tauri -> target"
-          key: ${{ matrix.target }}
+          key: x86_64-unknown-linux-gnu
 
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Build and upload platform installers via Tauri Action
+      - name: Build and upload Linux bundles
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -178,16 +222,54 @@ jobs:
           releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
           releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
           prerelease: false
-          args: ${{ matrix.args }}
 
-      - name: Upload Windows portable standalone exe
-        if: runner.os == 'Windows'
-        shell: pwsh
+  build-macos:
+    name: Build (macOS arm64 + x64)
+    needs: prepare-release
+    if: needs.prepare-release.outputs.platform == 'all' || needs.prepare-release.outputs.platform == 'macos'
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable (arm64 + x64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: macos-dual
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build and upload macOS Apple Silicon (arm64)
+        uses: tauri-apps/tauri-action@v1
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.prepare-release.outputs.tag }}
-        run: |
-          $src = "src-tauri/target/release/micamd.exe"
-          $portable = "MicaMD-$env:TAG-windows-x64-portable.exe"
-          Copy-Item $src $portable -Force
-          gh release upload $env:TAG $portable --clobber
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.prepare-release.outputs.tag }}
+          releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
+          releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
+          prerelease: false
+          args: "--target aarch64-apple-darwin"
+
+      - name: Build and upload macOS Intel (x64)
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ needs.prepare-release.outputs.tag }}
+          releaseName: "MicaMD ${{ needs.prepare-release.outputs.tag }}"
+          releaseDraft: ${{ needs.prepare-release.outputs.is_draft == 'true' }}
+          prerelease: false
+          args: "--target x86_64-apple-darwin"
