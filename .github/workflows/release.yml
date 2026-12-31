@@ -227,7 +227,7 @@ jobs:
     name: Build (macOS arm64 + x64)
     needs: prepare-release
     if: needs.prepare-release.outputs.platform == 'all' || needs.prepare-release.outputs.platform == 'macos'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v7
